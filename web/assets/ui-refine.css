@@ -62,6 +62,9 @@ body.ui-refine .ui-subfield.off{opacity:.5}
 body.ui-refine .ui-flat-fold{border:0!important;padding:0!important;margin:0!important;border-radius:0!important;background:transparent!important}
 body.ui-refine .ui-flat-fold>summary{display:none!important}
 body.ui-refine .ui-flat-fold>*:not(summary){margin-top:8px}
+/* 2026-11-20 · 原「高级规则」并入「改名规则」：接在「文件名格式」之后的第二块 */
+body.ui-refine .ui-advblock{display:flex;flex-direction:column;gap:9px}
+body.ui-refine .ui-projblock{display:flex;flex-direction:column;gap:9px}
 
 /* 开关行：原生 checkbox 改画成 switch，绑定与状态不变 */
 body.ui-refine label.check.ui-switch{display:grid!important;grid-template-columns:auto 1fr;align-items:center;gap:3px 10px;margin:2px 0!important;color:var(--fg)!important}
@@ -109,9 +112,6 @@ body.ui-a header.hero nav.tabs .nav-gap{display:none}
 body.ui-a main{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:10px 12px}
 body.ui-a .page{display:none;min-height:0}
 body.ui-a .page.on{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
-body.ui-a #page-rule.on{overflow:auto}
-body.ui-a #page-rule .cols,
-body.ui-a #page-rule .legacy-formats{flex:none}
 
 /* 工作条：步骤条收进条内，不再单独占一行 */
 body.ui-a .naming-nav~main .action-toolbar{position:static;margin:0;padding:8px 10px;flex:none;border-radius:14px;box-shadow:none;gap:10px}
@@ -193,15 +193,57 @@ body.ui-a #planTbl tr.ui-hide{display:none}
 body.ui-a #planTbl table{table-layout:fixed;font-size:11.5px}
 body.ui-a #planTbl th,
 body.ui-a #planTbl td{padding:4px 6px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.ui-a #planTbl thead th:nth-child(1){width:52px!important}
-body.ui-a #planTbl thead th:nth-child(2){width:66px!important}
-body.ui-a #planTbl thead th:nth-child(3){width:28%!important}
-body.ui-a #planTbl thead th:nth-child(4){width:auto!important}
-body.ui-a #planTbl thead th:nth-child(5){width:60px!important}
-body.ui-a #planTbl thead th:nth-child(6){width:36px!important}
-body.ui-a #planTbl.no-note thead th:nth-child(5),
-body.ui-a #planTbl.no-note tbody td:nth-child(5){display:none}
+body.ui-a #planTbl thead th:nth-child(1){width:58px!important}
+body.ui-a #planTbl thead th:nth-child(2){width:48px!important}
+body.ui-a #planTbl thead th:nth-child(3){width:30%!important}
+body.ui-a #planTbl thead th:nth-child(4){width:30%!important}
+body.ui-a #planTbl thead th:nth-child(5){width:86px!important}
+body.ui-a #planTbl thead th:nth-child(6){width:120px!important}
+body.ui-a #planTbl thead th:nth-child(7){width:48px!important}
+body.ui-a #planTbl.no-note thead th:nth-child(6),
+body.ui-a #planTbl.no-note tbody td:nth-child(6){display:none}
 body.ui-a #planTbl.no-note thead th:nth-child(3){width:35%!important}
+body.ui-a #planTbl.no-note thead th:nth-child(4){width:auto!important}
+
+/* 计划摘要：先给结论，再看明细 */
+body.ui-a .plan-sum{padding:8px 8px 4px;border-bottom:1px solid var(--border);background:var(--surface1,#14181f)}
+body.ui-a .ps-tiles{display:flex;flex-wrap:wrap;gap:6px}
+body.ui-a .ps-tile{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--border);
+  border-radius:3px;background:var(--surface2,#1a1f28);font-size:11px;color:var(--dim)}
+body.ui-a .ps-tile b{font-size:14px;font-weight:700;color:var(--text,#dfe6f0);font-variant-numeric:tabular-nums}
+body.ui-a .ps-tile.hot{border-color:var(--accent,#6aa9e0);background:var(--wash,#15283a)}
+body.ui-a .ps-tile.hot b{color:var(--accent,#6aa9e0)}
+body.ui-a .ps-tile.bad b{color:#e07a6a}
+body.ui-a .ps-line{margin-top:5px;font-size:11px;color:var(--faint,#6b7788);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ui-a .ps-line code,body.ui-a .ps-alert code{font-size:10.5px;color:var(--dim)}
+body.ui-a .ps-alert{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;padding:5px 8px;
+  border-left:2px solid #c9a227;background:rgba(201,162,39,.07);font-size:11px;color:var(--dim)}
+body.ui-a .ps-alert b{color:#d9b44a;font-weight:600}
+body.ui-a .ps-alert.ok{border-left-color:var(--accent,#6aa9e0);background:var(--wash,#15283a)}
+body.ui-a .ps-alert.ok b{color:var(--accent,#6aa9e0)}
+body.ui-a .ps-alert .btn{margin-left:0;white-space:nowrap}
+body.ui-a .ps-alert .ps-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+body.ui-a .plan-empty{padding:18px 14px;color:var(--dim);font-size:12px}
+body.ui-a .pe-title{font-size:12.5px;color:var(--text,#dfe6f0);margin-bottom:6px}
+body.ui-a .pe-line{font-size:11px;color:var(--faint,#6b7788)}
+body.ui-a .pe-line code{color:var(--dim);font-size:10.5px}
+
+body.ui-a #planTbl tr.group-head td{padding:5px 6px;background:var(--surface2,#1a1f28);
+  border-top:1px solid var(--border);border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden}
+body.ui-a #planTbl tr.group-head.dim td{background:var(--surface1,#14181f)}
+body.ui-a #planTbl tr.group-head .gh-dir{font-size:11px;font-weight:600;color:var(--text,#dfe6f0);margin-right:8px}
+body.ui-a #planTbl tr.group-head.dim .gh-dir{color:var(--dim)}
+body.ui-a #planTbl tr.group-head .gh-meta{margin-left:8px;font-size:10.5px;color:var(--faint,#6b7788)}
+body.ui-a #planTbl .ps-st{font-size:10.5px;padding:1px 5px;border-radius:2px;border:1px solid transparent}
+body.ui-a #planTbl .ps-st.ok{color:var(--accent,#6aa9e0);background:var(--wash,#15283a);border-color:var(--line,#2f6ea8)}
+body.ui-a #planTbl .ps-st.dim{color:var(--faint,#6b7788);background:transparent;border-color:var(--border)}
+body.ui-a #planTbl .ps-st.err{color:#e07a6a;border-color:#7a3a33;background:rgba(224,122,106,.08)}
+body.ui-a #planTbl .ps-tg{font-size:9.5px;padding:1px 4px;border-radius:2px;border:1px solid var(--border);color:var(--dim);letter-spacing:.02em}
+body.ui-a #planTbl .ps-tg.mix{color:#d9b44a;border-color:#5c4d20}
+body.ui-a #planTbl .ps-tg.stem{color:var(--dim)}
+body.ui-a #planTbl td.ps-new{color:var(--text,#dfe6f0)}
+body.ui-a #planTbl tr.dim td.ps-new{color:var(--faint,#6b7788)}
+body.ui-a #planTbl .ps-same{color:var(--faint,#6b7788);font-size:10.5px}
 body.ui-a .ui-preview .tbl-wrap thead th,
 body.ui-a #page-target #tgtTbl thead th,
 body.ui-a #page-undo #logTbl thead th{position:sticky;top:0;z-index:1;background:var(--input)}
@@ -315,6 +357,10 @@ body.ui-a .ui-verdict .ui-vsub{margin-left:auto;color:var(--faint);white-space:n
 body.ui-a #page-run .cols>.card:first-child,
 body.ui-a #page-folder .cols>.card:first-child{overflow:hidden!important;display:flex!important;flex-direction:column;gap:8px!important}
 body.ui-a .ui-scroll{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+/* 2026-11-20：栏内是固定的几节设置，不许被 flex 压扁——
+   之前没有 flex:none，窗口一矮就把「扫描范围」「改名规则」各自压缩，
+   details 里的最后一行被切掉半个，看起来像渲染坏了 */
+body.ui-a .ui-scroll>*{flex:0 0 auto}
 body.ui-a .ui-scroll::-webkit-scrollbar{width:8px}
 body.ui-a .ui-scroll::-webkit-scrollbar-thumb{background:var(--dim);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
 
@@ -652,6 +698,26 @@ body.ui-a .ui-swcard+.ui-swcard{
 body.ui-a .ui-subfield{
   background:transparent!important;border-left:0!important;border-radius:0!important;
   padding:7px 0 0!important}
+
+/* 2026-11-20 · 设置面板的两个入口搬进工具条右端（左栏那一行让给设置内容） */
+body.ui-a .ui-actionbar .ui-auxtools{
+  margin:0!important;padding:0!important;border:0!important;
+  margin-left:8px!important;flex:none!important;gap:6px!important}
+body.ui-a .ui-actionbar .ui-auxtools .aux-lbl{display:none!important}
+body.ui-a .ui-actionbar .ui-auxtools .aux-link{height:24px!important;min-height:0!important;padding:0 9px!important;font-size:11.5px!important}
+body.ui-refine .ui-actionbar .ui-auxtools{margin:0;padding:0;border:0;margin-left:8px;flex:none}
+
+/* 2026-11-20 · 原「高级规则」并入「改名规则」：接在「文件名格式」之后，
+   与上一张开关卡同款虚线分隔，不再单独成组 */
+body.ui-a .ui-advblock{
+  display:flex;flex-direction:column!important;gap:6px!important;
+  border-top:1px dashed var(--border)!important;
+  margin-top:12px!important;padding-top:12px!important}
+/* 项目信息单独一块：不跟打包开关一起被模式隐藏 */
+body.ui-a .ui-projblock{
+  display:flex;flex-direction:column!important;gap:6px!important;
+  border-top:1px dashed var(--border)!important;
+  margin-top:6px!important;padding-top:10px!important}
 
 /* 折叠子项之间也用线，不用第二层盒子 */
 body.ui-a #uiGroupFt3 .nf-block{
@@ -1023,3 +1089,4 @@ body.ui-a #page-run .cols>.card:first-child #runFileDetails>summary{
   font-size:10.5px!important;font-weight:500!important;color:var(--dim)!important;letter-spacing:.4px!important}
 body.ui-a #page-run .cols>.card:first-child #runFileDetails>summary .fold-value{
   font-size:10.5px!important;color:var(--faint)!important;font-weight:400!important}
+

@@ -8,57 +8,38 @@
 <link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/rename-apple.css">
 <link rel="stylesheet" href="assets/ui-refine.css">
+<link rel="stylesheet" href="assets/re-modals.css">
+<link rel="stylesheet" href="assets/family.css">
 </head>
 <body class="re-apple-ui">
 <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 
 <!-- ① 头部：与 pt/剪映 壳同款 54px hero -->
 <header class="hero">
-  <img class="logo brand-mark" src="assets/branding/brand.png" alt="Rename Project">
+  <div class="hero-brand" aria-label="Rename Project">
+    <span class="hb-dot" aria-hidden="true"></span>
+    <span class="hb-name">Rename <em>Project</em></span>
+    <span class="hero-ver" id="heroVer">v4.3.14</span>
+  </div>
   <div class="spacer"></div>
   
   <button type="button" class="mode-sw" id="modeSw" title="切换主题">主题 · <span id="modeLabel">中性灰（深）</span></button>
 </header>
 
 <!-- ② 页签行 -->
-<nav class="tabs naming-nav" aria-label="工具导航"><button type="button" class="tab on" id="tab-folder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2-3h9v16H3zM12 10v7m-4-3.5h8"/></svg>新建工程目录</button><button type="button" class="tab" id="tab-run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 12 8-12 8z"/></svg>批量分组改名</button><span class="nav-gap" aria-hidden="true"></span><button type="button" class="tab auxiliary" id="tab-rule"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v4H8zM8 14h8M8 18h6"/><path d="M8 5H5v16h14V5h-3"/></svg>命名设置</button><button type="button" class="tab auxiliary" id="tab-target"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2-3h9v16H3zM8 13h8m-3-3 3 3-3 3"/></svg>分类与去向</button><button type="button" class="tab auxiliary" id="tab-undo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 5-5m-5 5 5 5M3 10h11a6 6 0 1 1 0 12"/></svg>改名记录</button></nav>
+<nav class="tabs naming-nav" aria-label="工具导航"><button type="button" class="tab on" id="tab-folder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2-3h9v16H3zM12 10v7m-4-3.5h8"/></svg>新建工程目录</button><button type="button" class="tab" id="tab-run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 12 8-12 8z"/></svg>批量分组改名</button></nav>
 
 <main>
-  <!-- ══════════ 页 1：项目命名规则 ══════════ -->
-  <section class="page" id="page-rule">
-    <div class="cols eq">
-      <section class="card px-hl">
-        <h2>文件名格式 <span class="tag">用于批量分组改名</span></h2>
-        <div class="field"><label for="tplGlobal">文件名格式</label><input type="text" id="tplGlobal"></div>
-        <div class="format-fields" data-insert="tplGlobal" data-fields="片名,集数,日期,版本,用户,轨道信息,原始名"></div>
-        <div class="inner">实时样例：<code id="tplSample">—</code></div>
-        <div class="note">仅在勾选“文件改名”时生效；分类可以单独覆盖。</div>
-        <button class="btn primary sm" id="btnRuleSave">保存为默认</button>
-      </section>
-      <section class="card px-hl">
-        <h2>工程目录格式 <span class="tag">用于新建工程目录</span></h2>
-        <div class="field"><label for="cfgProjectFormat">项目根目录格式</label><div class="fmt-wrap"><input type="text" id="cfgProjectFormat" value="{片名}{等级}_{日期}_{用户}"><span class="fmt-preview" id="cfgProjectSample" aria-hidden="true"></span></div></div>
-        <div class="format-fields" data-insert="cfgProjectFormat" data-fields="片名,等级,日期,用户"></div>
-        <div class="field"><label for="cfgEpisodeFormat">集数文件夹格式</label><div class="fmt-wrap"><input type="text" id="cfgEpisodeFormat" value="{片名} {集数}集"><span class="fmt-preview" id="cfgEpisodeSample" aria-hidden="true"></span></div></div>
-        <div class="format-fields" data-insert="cfgEpisodeFormat" data-fields="片名,等级,集数,日期,用户"></div>
-        <div class="field"><label for="cfgEpisodePadding">集数位数</label><select id="cfgEpisodePadding"><option value="0">不补零</option><option value="2">两位</option><option value="3">三位</option></select></div>
-        <div class="note">与“新建工程目录”页同步；修改后自动记住。序号填写后自动加在项目根目录前。</div>
-      </section>
-    </div>
-    <details class="card legacy-formats"><summary>既有分类格式（兼容保留）</summary>
-      <div class="note">旧格式及分类绑定保留；通常直接编辑上方文件名格式，或在“分类与去向”单独设置。</div>
-        <div class="tbl-wrap" style="max-height:240px" id="tplTbl"><div class="empty">（加载中…）</div></div>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-          <input type="text" id="tplNewName" placeholder="模板名" style="width:110px">
-          <input type="text" id="tplNewBody" placeholder="{片名} {集数}集 …" style="flex:1;min-width:180px">
-          <button class="btn ghost sm" id="btnTplAdd">＋ 添加</button>
-          <button class="btn ghost sm" id="btnTplReset">恢复出厂</button>
-        </div>
-    </details>
-  </section>
-
-  <!-- ══════════ 页 2：分类与去向 ══════════ -->
-  <section class="page" id="page-target">
+  <!-- ══════════ 弹窗 1：分类与去向 ══════════ -->
+  <div class="rm-mask" id="modal-target" hidden>
+    <div class="rm-sheet wide" role="dialog" aria-modal="true" aria-labelledby="rmTitleTarget">
+      <header class="rm-head">
+        <span class="rm-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2-3h9v16H3zM8 13h8m-3-3 3 3-3 3"/></svg></span>
+        <div class="rm-title"><b id="rmTitleTarget">分类与去向</b><span>决定文件分类、放入目录和格式覆盖</span></div>
+        <button type="button" class="rm-x" data-rm-close aria-label="关闭">✕</button>
+      </header>
+      <div class="rm-body">
+  <section class="rm-page" id="page-target">
     <section class="card px-hl">
       <h2>分类去向 <span class="tag">决定文件分类、放入目录和格式覆盖</span></h2>
       <div class="tbl-wrap" id="tgtTbl"><div class="empty">（加载中…）</div></div>
@@ -73,8 +54,12 @@
       <div class="note">「集数」留空 = 全集都收；填 1-10,23 = 只收这些集。命名格式默认跟随文件名格式；需要特殊格式时选择“单独设置”。</div>
     </section>
   </section>
+      </div>
+      <footer class="rm-foot"><span class="rm-hint">保存后立即生效 · 撤销/改名会读取同一份分类表</span><button type="button" class="btn ghost sm" data-rm-close>完成</button></footer>
+    </div>
+  </div>
 
-  <!-- ══════════ 页 3：批量分组改名 ══════════ -->
+  <!-- ══════════ 页 1：批量分组改名 ══════════ -->
   <section class="page" id="page-run">
     <div class="action-toolbar" role="group" aria-label="批量分组改名操作">
       <div class="action-buttons">
@@ -95,6 +80,11 @@
     </div>
     <div class="cols eq">
       <section class="card px-hl">
+        <div class="aux-links" role="group" aria-label="设置面板">
+          <span class="aux-lbl">设置面板</span>
+          <button type="button" class="btn ghost sm aux-link" data-rm="target" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2-3h9v16H3zM8 13h8m-3-3 3 3-3 3"/></svg>分类与去向</button>
+          <button type="button" class="btn ghost sm aux-link" data-rm="undo" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 5-5m-5 5 5 5M3 10h11a6 6 0 1 1 0 12"/></svg>改名记录</button>
+        </div>
 
         <div class="field"><label>目标目录</label>
           <input type="text" id="runRoot" placeholder="工程导出目录">
@@ -119,8 +109,11 @@
         <div class="note">关闭后仅 Master 改名；BUS 和分轨保留文件名，仍按分组设置归位。版本优先读取同集 Master，缺失时使用 V01。</div>
         <label class="check"><input type="checkbox" id="runRenameFiles"><span>文件改名</span></label>
         <details id="runFileDetails" class="setting-fold"><summary>文件名格式<span class="fold-value" id="runFileModeSummary" data-i18n-data></span></summary>
-                <div class="inner">当前文件格式：<code id="runFileSummary">—</code><button type="button" class="btn ghost sm" id="editFileFormat">编辑格式</button></div>
-          <div class="note">文件改名关闭时保持原名；开启后按当前格式和分类覆盖处理。</div>
+          <div class="field"><label for="tplGlobal">文件名格式</label><input type="text" id="tplGlobal"></div>
+          <div class="format-fields" data-insert="tplGlobal" data-fields="片名,集数,日期,版本,用户,轨道信息,原始名"></div>
+          <div class="inner">实时样例：<code id="tplSample">—</code></div>
+          <div class="note">仅在勾选“文件改名”时生效；分类可以单独覆盖。</div>
+          <button type="button" class="btn ghost sm" id="btnRuleSave">保存为默认</button>
         </details>
         <details id="batchProjectDetails" class="setting-fold">
           <summary>项目信息（可选）</summary>
@@ -151,8 +144,16 @@
     </div>
   </section>
 
-  <!-- ══════════ 页 4：撤销改名 ══════════ -->
-  <section class="page" id="page-undo">
+  <!-- ══════════ 弹窗 3：改名记录 ══════════ -->
+  <div class="rm-mask" id="modal-undo" hidden>
+    <div class="rm-sheet" role="dialog" aria-modal="true" aria-labelledby="rmTitleUndo">
+      <header class="rm-head">
+        <span class="rm-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 5-5m-5 5 5 5M3 10h11a6 6 0 1 1 0 12"/></svg></span>
+        <div class="rm-title"><b id="rmTitleUndo">改名记录</b><span>rename_log_*.csv · 倒序回滚，同名冲突自动跳过</span></div>
+        <button type="button" class="rm-x" data-rm-close aria-label="关闭">✕</button>
+      </header>
+      <div class="rm-body">
+  <section class="rm-page" id="page-undo">
     <div class="cols eq">
       <section class="card px-hl">
         <h2>改名记录 <span class="tag">rename_log_*.csv（执行成功后生成）</span></h2>
@@ -177,8 +178,12 @@
       </section>
     </div>
   </section>
+      </div>
+      <footer class="rm-foot"><span class="rm-hint">执行撤销前会先预演 · 点空白处或 Esc 关闭</span><button type="button" class="btn ghost sm" data-rm-close>完成</button></footer>
+    </div>
+  </div>
 
-  <!-- ══════════ 页 5：新建工程目录 ══════════ -->
+  <!-- ══════════ 页 2：新建工程目录 ══════════ -->
   <section class="page on" id="page-folder">
     <div class="action-toolbar" role="group" aria-label="新建工程目录操作">
       <div class="action-buttons">
@@ -234,7 +239,7 @@
         </details>
         <label class="check"><input type="checkbox" id="ftSkip" checked><span>跳过已存在的文件夹</span></label>
 
-        <div class="note">集数文件夹建在 Project 子目录下；格式与“命名设置”同步，预检通过后再建立。</div>
+        <div class="note">集数文件夹建在 Project 子目录下；格式在本页「命名格式」里调整，预检通过后再建立。</div>
       </section>
       <section class="card px-hl">
         <h2>目录树预览 <span class="tag" id="ftExample">规划中</span></h2>
@@ -297,7 +302,7 @@
 <footer class="status">
   <span><span class="dot off" id="planDot"></span><span id="planText">尚未生成计划</span></span>
   <div class="spacer"></div>
-  <span class="status-version" id="statusVersion">统一命名归位 | v4.3.9</span>
+  <span class="status-version" id="statusVersion">统一命名归位 | v4.3.14</span>
   <span class="badge" id="envBadge">就绪</span>
 </footer>
 
@@ -310,6 +315,10 @@
 <script src="js/rename-apple.js"></script>
 <script src="js/re-folder-drop.js"></script>
 <script src="js/ui-refine.js"></script>
+<script src="js/re-modals.js"></script>
 </body>
 </html>
+
+
+
 

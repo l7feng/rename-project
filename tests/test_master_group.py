@@ -18,7 +18,7 @@ class MasterGroup(unittest.TestCase):
     def test_master_unpack_keeps_parent_and_other_groups_unchanged(self):
         items=self.plan(self.tracks(),group_master=False);master=next(i for i in items if i.target=='MIX')
         self.assertEqual(Path(master.dst).parent,self.root);self.assertNotEqual(Path(master.dst).name,Path(master.src).name)
-        self.assertTrue(all('24' in Path(i.dst).parts for i in items if i.target!='MIX'))
+        self.assertTrue(all('24' in Path(i.dst).parent.name for i in items if i.target!='MIX'))
         done,failed,log=c.apply_plan(items,log_path=str(self.root/'undo.csv'));self.assertEqual(len(done),3);self.assertFalse(failed)
         self.assertTrue(Path(master.dst).is_file());undone,errors=c.undo_from_log(log);self.assertEqual(len(undone),3);self.assertFalse(errors)
         self.assertTrue(all(Path(i.src).is_file() for i in items))
@@ -26,6 +26,29 @@ class MasterGroup(unittest.TestCase):
         src=self.tracks()[0];item=self.plan([src])[0];self.assertEqual(Path(item.dst).parent,self.root/'24')
         manual=c.manual_plan_item(src,'24','MIX','Master',c.DEFAULT_TEMPLATE,c.DEFAULT_FIELDS,root=str(self.root),ep_dir_template='{集数}',group_master=False)
         self.assertEqual(Path(manual.dst).parent,self.root)
+    def test_master_hole_is_mix_not_stem(self):
+        # 2026-11-27 用户报障：Master Hole 是 Master/MIX，不能被 STEM 自由轨道兜底吃掉
+        name='太阳神 24集_Master Hole.wav'
+        (self.root/name).write_bytes(b'HOLE')
+        item=self.plan([str(self.root/name)],group_master=False)[0]
+        self.assertEqual(item.target,'MIX')
+        self.assertEqual(item.info,'Master Hole')
+        self.assertEqual(Path(item.dst).parent,self.root)
+        self.assertNotIn('STEM',Path(item.dst).parts)
+    def test_mix_keyword_case_and_bus_guard(self):
+        cases={
+            '太阳神 24集_master hole.wav':'MIX',
+            '太阳神 24集_Mix 1.wav':'MIX',
+            '太阳神 24集_STEREO MIX.wav':'MIX',
+            '太阳神 24集_MIX-MASTER.wav':'MIX',
+            '太阳神 24集_Master BUS.wav':'MIX',
+            '太阳神 24集_MX-BUS-Master.wav':'STEM',
+            '太阳神 24集_DX-BUS-Master.wav':'STEM',
+        }
+        for name,target in cases.items():
+            (self.root/name).write_bytes(b'X')
+            item=self.plan([str(self.root/name)])[0]
+            self.assertEqual(item.target,target,name)
     def test_rename_files_off_keeps_unpacked_master_untouched(self):
         items=self.plan(self.tracks(),group_master=False,rename_files=False)
         master=next(i for i in items if i.target=='MIX');self.assertEqual(master.status,'skip');self.assertEqual(master.dst,master.src)
@@ -36,7 +59,7 @@ class MasterGroup(unittest.TestCase):
         def progress(message):
             events.append(('phase',message))
             if message.startswith('阶段2'):
-                self.assertFalse((self.root/'24').exists())
+                self.assertFalse(list(self.root.glob('24*')))
                 staged=[p for p in self.root.glob('.ru_stage_*/*') if p.suffix=='.wav']
                 self.assertEqual(sorted(p.name for p in staged),sorted(Path(i.dst).name for i in items))
         with patch.object(c.os,'rename',side_effect=traced):done,failed,_=c.apply_plan(items,write_log=False,progress=progress)
@@ -84,7 +107,7 @@ class MasterGroup(unittest.TestCase):
         items=self.simple_items();items[0].dst=items[1].src;items[1].dst=items[0].src
         done,failed,_=c.apply_plan(items,write_log=False);self.assertEqual(len(done),2);self.assertFalse(failed);self.assertEqual((self.root/'a.wav').read_bytes(),b'B');self.assertEqual((self.root/'b.wav').read_bytes(),b'A')
     def test_api_failure_done_event_is_false(self):
-        items=self.simple_items();events=[];api=ReApi();api._emit=lambda *args:None;api._emit_event=lambda n,v:events.append((n,v));api._run_bg=lambda job,done_msg='done':api._worker(job,done_msg)
+        items=self.simple_items();events=[];api=ReApi();api._emit=lambda *args:None;api._emit_event=lambda n,v:events.append((n,v));api._run_bg=lambda job,done_msg='done',**kw:api._worker(job,done_msg)
         rename=os.rename
         def fail(src,dst):
             if str(dst)==items[1].dst:raise PermissionError('injected grouping failure')

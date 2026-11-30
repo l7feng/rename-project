@@ -1,6 +1,6 @@
 # Rename Project
 
-版本：4.3.8（见 `VERSION`；GitHub 已发布版本为 4.3.7）。
+版本：4.3.14（见 `VERSION`；本机发行目录 `rename-project-v4.3.14`）。
 
 预览并批量整理音效／影视交付目录的文件名，按目标类型归位，保留操作日志并支持撤销。规则可改并存为默认；识别模型为「目标（MIX／BUS／STEM／AIFX）＋轨道信息（原样保留）」两段。
 
@@ -52,3 +52,5 @@ python tools/verify_exe.py           # 构建后校验
 
 - 回归：`python -m pytest tests -q`，覆盖识别与集数分组；不覆盖真实目录的批量改名。
 - 构建：`tools/build.py` + `verify_exe.py`；当前状态以本页与 `CHANGELOG.md` 为准。
+
+

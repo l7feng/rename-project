@@ -1,0 +1,76 @@
+/* 2026-11-20 · 设置面板（分类与去向 / 改名记录）
+   由顶部辅助页签改为「批量分组改名页内按钮 → 独立弹窗」：
+   - 弹窗只在打开时占位，主页面始终是两张工作页（新建工程目录 / 批量分组改名）
+   - 面板内容仍是原来的 #page-target / #page-undo，
+     节点、id、事件绑定全部不动，ui-refine 的行规样式继续生效 */
+
+/* ── 入口按钮行（放在左栏卡片顶部） ── */
+.aux-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px;padding-bottom:10px;border-bottom:1px dashed var(--border)}
+.aux-lbl{font-size:11px;color:var(--faint);letter-spacing:.02em;margin-right:1px}
+.aux-links .aux-link{display:inline-flex;align-items:center;gap:5px;height:26px;min-height:0;padding:0 10px;
+  font-size:11.5px;line-height:1;border:1px solid var(--border);border-radius:999px;background:var(--input);color:var(--dim)}
+.aux-links .aux-link .icon{width:13px;height:13px;stroke-width:1.8}
+.aux-links .aux-link:hover{color:var(--fg);background:var(--sel);border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}
+.aux-links .aux-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ── 遮罩与面板 ── */
+.rm-mask{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;padding:22px;
+  background:rgba(6,9,14,.5);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.rm-mask[hidden]{display:none!important}
+.rm-sheet{display:flex;flex-direction:column;width:min(1180px,calc(100vw - 44px));height:min(880px,calc(100vh - 44px));
+  background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:20px;
+  box-shadow:0 30px 90px rgba(0,0,0,.45);overflow:hidden;outline:none;
+  animation:rm-in .16s cubic-bezier(.2,.8,.3,1) both}
+/* 分类表是七列紧凑表，弹窗要比默认再宽一档，列才不挤 */
+.rm-sheet.wide{width:min(1320px,calc(100vw - 44px))}
+#modal-target .ui-target-grid{grid-template-columns:minmax(0,1fr) 300px}
+@keyframes rm-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-height:720px){.rm-mask{padding:14px}.rm-sheet{height:calc(100vh - 28px);max-height:calc(100vh - 28px)}}
+
+.rm-head{display:flex;align-items:center;gap:10px;flex:none;padding:11px 16px;border-bottom:1px solid var(--border);background:var(--head)}
+.rm-ico{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;border-radius:9px;background:var(--sel);color:var(--dim)}
+.rm-ico .icon{width:16px;height:16px}
+.rm-title{display:flex;flex-direction:column;gap:1px;min-width:0}
+.rm-title b{font-size:13.5px;font-weight:600}
+.rm-title span{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-x{margin-left:auto;width:28px;height:28px;flex:none;display:grid;place-items:center;
+  border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dim);font-size:13px;line-height:1;cursor:pointer}
+.rm-x:hover{background:var(--sel);color:var(--fg);border-color:var(--border)}
+.rm-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.rm-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 16px;overflow:auto;overscroll-behavior:contain}
+#modal-target .rm-body,#modal-undo .rm-body{overflow:hidden;padding:12px 14px}
+
+.rm-foot{display:flex;align-items:center;gap:10px;flex:none;padding:9px 16px;border-top:1px solid var(--border);
+  background:color-mix(in srgb,var(--head) 90%,transparent)}
+.rm-hint{font-size:11.5px;color:var(--faint)}
+.rm-foot .btn{margin-left:auto;min-height:28px;padding:4px 14px;font-size:11.5px}
+
+/* 面板内的页面：撑满弹窗高度，表格自己滚动 */
+.rm-page{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+
+/* 弹窗里的卡片不再按主页面视口拉伸 */
+body.ui-a .rm-page .cols>.card.ui-preview{min-height:0}
+body.ui-a #page-undo .cols{height:100%}
+body.ui-a #page-target .ui-target-grid{height:100%}
+
+/* 弹窗标题已写明模块名，卡片里重复的那一行标题收掉（只收与弹窗同名的那张卡） */
+#modal-target #page-target .ui-target-grid>.card:first-child>h2,
+#modal-target #page-target>.card>h2,
+#modal-undo #page-undo .cols>.card:first-child>h2{display:none}
+
+/* 玻璃主题：弹窗比卡片更实一点，长表单可读优先 */
+:root[data-style="glass"] body:not(.reduce-material) .rm-sheet{
+  background:linear-gradient(145deg,var(--material-shine),transparent 32%,var(--material-shade)),
+             color-mix(in srgb,var(--surface) 94%,transparent);
+  border-color:var(--material-edge);
+  box-shadow:var(--material-shadow),0 30px 90px rgba(0,0,0,.48)}
+:root[data-style="glass"] body:not(.reduce-material) .rm-head{
+  background:linear-gradient(145deg,var(--material-shine),transparent 40%),color-mix(in srgb,var(--head) 94%,transparent)}
+
+/* 窄屏：面板铺满，双栏自动改单栏 */
+@media(max-width:900px){
+  .rm-mask{padding:10px}
+  .rm-sheet{width:calc(100vw - 20px);height:calc(100vh - 20px);max-height:none}
+  .rm-title span{display:none}
+}

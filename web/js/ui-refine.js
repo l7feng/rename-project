@@ -1,5 +1,5 @@
 /* v4.3.8 UI 精简层（运行时重组，不改任何既定节点 id / 事件绑定）
-   - 页 3「批量分组改名」：步骤条 + 双模式按钮平铺（完整打包 / 仅命名 Master）+ 状态胶囊；左栏三组折叠
+   - 页 3「批量分组改名」：步骤条 + 双模式按钮平铺（完整打包 / 仅命名 Master）+ 状态胶囊；左栏两组折叠
    - 页 5「新建工程目录」：四组折叠 + 预览实时化
    - 两页预览常驻展开，启动恢复上一次内容（目录树 / 计划），随后自动按已恢复参数刷新
    依赖：re.js 的全局 state / doPlan / ftPlan；缺失时自动降级，不抛错。 */
@@ -123,15 +123,19 @@
 
     const acts = bar.querySelector(".action-buttons");
     if (!acts) return;
-    /* 两个平铺模式按钮：点击直接按该模式生成计划；计划就绪且模式未变时点击 = 执行。 */
+    /* 三个平铺模式按钮：点击直接按该模式生成计划；计划就绪且模式未变时点击 = 执行。 */
     const cancel = $("btnCancelPlan");
     const btnAll = el("button", "btn primary ui-mode-btn", "完整打包");
     btnAll.type = "button"; btnAll.id = "uiModeAll";
     btnAll.title = "生成完整打包计划：分组文件夹、分轨一起改名移动";
+    const btnRename = el("button", "btn ghost ui-mode-btn", "原地改名");
+    btnRename.type = "button"; btnRename.id = "uiModeRename";
+    btnRename.title = "全部文件留在原目录，只改文件名；不建集目录、不套 BUS/STEM";
     const btnMaster = el("button", "btn ghost ui-mode-btn", "仅命名 Master（不打包）");
     btnMaster.type = "button"; btnMaster.id = "uiModeMaster";
     btnMaster.title = "仅重命名 Master 文件，不移动或打包其他文件";
     acts.insertBefore(btnAll, cancel || null);
+    acts.insertBefore(btnRename, cancel || null);
     acts.insertBefore(btnMaster, cancel || null);
 
     /* 执行独立出一个主按钮：模式控件已搬进左栏，工具栏只留一个主操作，
@@ -142,7 +146,8 @@
     exec.disabled = true;
     exec.onclick = () => {
       const S = (typeof state === "undefined") ? null : state;
-      const id = (S && S.planMode === "master-only") ? "uiModeMaster" : "uiModeAll";
+      const id = (S && S.planMode === "master-only") ? "uiModeMaster"
+        : (S && S.planMode === "rename-only") ? "uiModeRename" : "uiModeAll";
       const b = $(id);
       if (b && !b.disabled) b.click();
     };
@@ -161,13 +166,14 @@
     if (hint) statePill.appendChild(hint);
     bar.appendChild(statePill);
 
-    [btnAll, btnMaster].forEach((btn) => {
+    [btnAll, btnRename, btnMaster].forEach((btn) => {
       btn.onclick = () => {
         const S = (typeof state === "undefined") ? null : state;
-        const mode = btn.id === "uiModeAll" ? "all" : "master-only";
+        const mode = btn.id === "uiModeAll" ? "all"
+          : btn.id === "uiModeRename" ? "rename-only" : "master-only";
         const apply = $("btnApply");
         if (S && S.planReady && S.planMode === mode && apply && !apply.disabled) { apply.click(); return; }
-        const radio = $(mode === "master-only" ? "planModeMaster" : "planModeAll");
+        const radio = $(mode === "master-only" ? "planModeMaster" : mode === "all" ? "planModeAll" : "planModeRename");
         if (radio) radio.checked = true;
         if (typeof doPlan === "function") doPlan(mode);
       };
@@ -197,8 +203,10 @@
     card.querySelectorAll("label.check").forEach((n) => n.classList.add("ui-switch"));
     notes.forEach((n) => n.classList.add("ui-note"));
     if (scan) {
-      scan.classList.add("ui-flat-fold");
-      scan.open = true;
+      /* 2026-11-20：跟原「高级规则」合并后，这一栏比一屏高了不少。
+         扫描选项收成默认收起的一行（标题上仍写着「含子目录 · 扩展名」，一眼能看出当前口径），
+         点开才占版面；目标目录在折叠区外面，不受影响。 */
+      scan.open = false;
       /* 折叠区里的开关另包一层：基础样式给 label.check 压了 margin:0!important，
          单靠选择器加间距会被压掉，用容器 gap 才稳 */
       const sws = Array.from(scan.querySelectorAll("label.check"));
@@ -213,11 +221,15 @@
       chipsToMenu(dirFmt, "分组文件夹格式");
     }
     if (fileFmt) fileFmt.classList.add("ui-subfield");
-    if (project) project.classList.add("ui-flat-fold");
+    /* 标题被收起后，details 若保持关闭，里面的四个框会整块消失——
+       并入「改名规则」后它是常显字段，直接打开 */
+    if (project) { project.classList.add("ui-flat-fold"); project.open = true; }
 
     const g1 = makeGroup("uiGroupRun1", "scan", "扫描范围", "", true);
+    /* 2026-11-20：取消「高级规则」分组。原组内容（Master 打包开关、分轨改名开关、
+       项目信息）本来就是文件名取值的来源，直接并入「改名规则」的第二块——
+       「文件名格式」之后，不再多一层折叠把人挡在外面。 */
     const g2 = makeGroup("uiGroupRun2", "rule", "改名规则", "", true);
-    const g3 = makeGroup("uiGroupRun3", "adv", "高级规则", "默认收起 · 不常用设置", false);
 
     /* 开关与它控制的格式合成一张设置卡：卡头是开关，卡内是格式。
        关闭时整卡降权（.off 由 updateSummaries 维护），不再靠 2px 缩进表达从属。 */
@@ -233,9 +245,17 @@
     rowify(rootField, [$("runRoot"), $("runBrowseRoot")]);
     iconifyBrowse($("runBrowseRoot"));
     moveInto(g1.querySelector(".ui-body"), [rootField, scan]);
-    moveInto(g2.querySelector(".ui-body"), [card1, card2]);
-    moveInto(g3.querySelector(".ui-body"), [master, notes[0], sub, notes[1], project]);
-    /* 这两条与底部脚注重复，收掉（节点留着，只是不显示） */
+    /* 原「高级规则」拆成两块：
+       uiAdvBlock = 两个打包开关（仅命名 Master 时不参与打包，跟随模式隐藏）；
+       uiProjBlock = 项目信息（Master 改名也要用 {片名}，任何模式都留着）。 */
+    const advBlock = el("div", "ui-advblock");
+    advBlock.id = "uiAdvBlock";
+    moveInto(advBlock, [master, notes[0], sub, notes[1]]);
+    const projBlock = el("div", "ui-projblock");
+    projBlock.id = "uiProjBlock";
+    projBlock.appendChild(project);
+    moveInto(g2.querySelector(".ui-body"), [card1, card2, advBlock, projBlock]);
+    /* 这两条说明原本只在旧脚注里出现一次，脚注删除后一并收掉（节点留着，只是不显示） */
     if (notes[2]) notes[2].classList.add("ui-keep");
     if (notes[3]) notes[3].classList.add("ui-keep");
 
@@ -245,25 +265,33 @@
     const seg = el("div", "ui-modeseg");
     seg.id = "uiModeSeg";
 
-    const foot = el("div", "ui-footnote",
-      "执行前自动保存恢复记录；新分组建立后原空目录仅提示、不自动删除。需要恢复原名时打开「改名记录」。");
     const scroll = el("div", "ui-scroll");
-    [g1, g2, g3, foot].forEach((n) => scroll.appendChild(n));
+    [g1, g2].forEach((n) => scroll.appendChild(n));
     [seg, scroll].forEach((n) => card.appendChild(n));
+    /* 2026-11-20：两个弹窗入口（分类与去向 / 改名记录）挪到工具条右端。
+       它们占着左栏整整一行，而工具条右侧本来就空着——换过去，左栏把这一行让给设置内容。 */
+    const auxLinks = card.querySelector(".aux-links");
+    const runBar = document.querySelector("#page-run .action-toolbar");
+    if (auxLinks && runBar) {
+      auxLinks.classList.add("ui-auxtools");
+      runBar.appendChild(auxLinks);
+    }
     polishCard(card);
     compactBatchProject(card);
     /* 第二页的格式块与第一页同款：标题降为说明标签、规则与样例同一行两列 */
     wrapRuleRow($("runGroupDetails"));
     wrapRuleRow($("runFileDetails"));
 
-    const modeAll = $("uiModeAll"), modeMaster = $("uiModeMaster");
-    if (modeAll && modeMaster) { seg.appendChild(modeAll); seg.appendChild(modeMaster); }
+    const modeAll = $("uiModeAll"), modeRename = $("uiModeRename"), modeMaster = $("uiModeMaster");
+    if (modeAll && modeRename && modeMaster) {
+      seg.appendChild(modeAll); seg.appendChild(modeRename); seg.appendChild(modeMaster);
+    }
 
     /* 联动：勾选「分组文件夹改名」时模式默认切回完整打包 */
     const dirsBox = $("runRenameDirs");
     if (dirsBox) dirsBox.addEventListener("change", () => {
       const S = (typeof state === "undefined") ? null : state;
-      if (!dirsBox.checked || !S || S.planMode !== "master-only") return;
+      if (!dirsBox.checked || !S || S.planMode === "all") return;
       const radio = $("planModeAll");
       if (radio) radio.checked = true;
       if (S.planReady || S.planPending) {
@@ -278,24 +306,29 @@
 
   /* ── 页 3 模式联动：仅命名 Master 时，锁定不参与打包的规则 ──
      锁定范围（runParams("master-only") 中被强制覆盖的项）：
-     G3「高级规则」整组 + G2 内「分组文件夹改名」开关及其「命名格式」子项。
+     原「高级规则」的两个打包开关（现为 #uiAdvBlock）
+     + 「分组文件夹改名」开关及其「命名格式」子项。
+     项目信息不在其中：Master 改名同样要用 {片名}/{日期} 补字段。
      由 re.js syncPlanControls 在每次模式/状态同步时调用；初始态在 boot 里补一次。 */
   function applyModeLock(mode) {
     const masterOnly = mode === "master-only";
-    const g3 = $("uiGroupRun3");
+    const renameOnly = mode === "rename-only";
+    const adv = $("uiAdvBlock");
     const swDir = $("uiSwDir");
     const hint = document.querySelector("#page-run .ui-modehint");
     /* 直接隐藏不参与打包的设置，而不是整组半透明遮罩再压一句说明：
        遮罩要求用户读完那句话才知道被禁了什么，隐藏则是「这里根本没有这一项」。 */
-    [g3, swDir].forEach((n) => {
+    [adv, swDir].forEach((n) => {
       if (!n) return;
-      n.style.display = masterOnly ? "none" : "";
+      n.style.display = (masterOnly || renameOnly) ? "none" : "";
       n.classList.remove("ui-locked", "ui-locked-item");
     });
     if (hint) {
       hint.textContent = masterOnly
-        ? "当前为「仅命名 Master」：分组文件夹改名与高级规则已隐藏，不参与打包。"
-        : "切到「仅命名 Master」会隐藏「分组文件夹改名」与「高级规则」——它们不参与打包。";
+        ? "当前为「仅命名 Master」：分组文件夹改名与 Master／分轨打包开关已隐藏，不参与打包。"
+        : renameOnly
+        ? "当前为「原地改名」：不建集目录、不套 BUS/STEM，全部文件留在原目录，只改文件名。"
+        : "完整打包会按 BUS/STEM 归位并建集目录；只想原地改名，请点「原地改名」。";
     }
   }
   window.uiApplyModeLock = applyModeLock;
@@ -678,14 +711,12 @@
     if (nav.parentElement !== header) {
       header.insertBefore(nav, header.querySelector(".spacer") || null);
     }
-    /* 提案图左角是 30px 的「RE」方块 + 版本胶囊，不是位图 logo：
-       位图缩到 30px 后「RENAME PROJECT」挤成一团灰糊，也是看着丑的一处 */
-    const logo = header.querySelector("img.brand-mark");
-    if (logo && !header.querySelector(".ui-rebadge")) {
-      const verText = (($("statusVersion") && $("statusVersion").textContent) || "").split("|").pop().trim() || "v4.3.9";
-      const badge = el("div", "ui-rebadge", "RE");
-      logo.replaceWith(badge);
-      badge.after(el("span", "ver", verText));
+    /* 2026-11-27 家族皮肤：左角是「蓝点 + RENAME PROJECT」字标，不再用位图或 RE 方块。
+       版本胶囊从状态条/版本清单同步，避免两处版本号写死。 */
+    const verChip = header.querySelector("#heroVer");
+    if (verChip) {
+      const verText = (($("statusVersion") && $("statusVersion").textContent) || "").split("|").pop().trim();
+      if (verText) verChip.textContent = verText;
     }
   }
 
@@ -749,7 +780,8 @@
   function applyPlanTools() {
     const tbl = $("planTbl");
     if (!tbl) return;
-    const rows = tbl.querySelectorAll("tbody tr");
+    const allRows = Array.from(tbl.querySelectorAll("tbody tr"));
+    const rows = allRows.filter((tr) => !tr.classList.contains("group-head"));
     const shown = $("uiPlanShown");
     /* 示例表不是真实计划，计数位写「示例」，别让人误以为有 4 个待处理 */
     if (tbl.querySelector("table.ui-demo")) { if (shown) shown.textContent = "示例"; return; }
@@ -757,21 +789,30 @@
     let visible = 0;
     rows.forEach((tr) => {
       const st = tr.classList.contains("err") ? "bad" : tr.classList.contains("dim") ? "dim" : "ok";
-      const okState = planFilter === "all" || (planFilter === "ok" ? st === "ok" : st === "bad");
+      const okState = planFilter === "all" ? true
+        : planFilter === "change" ? st !== "dim"
+        : planFilter === "ok" ? st === "ok" : st === "bad";
       const okText = !planQuery || tr.textContent.toLowerCase().indexOf(planQuery) >= 0;
       tr.classList.toggle("ui-hide", !(okState && okText));
       if (okState && okText) visible++;
     });
+    /* 分组头跟随组内可见行显隐：组内全被筛掉时，组头也收起 */
+    allRows.filter((tr) => tr.classList.contains("group-head")).forEach((head) => {
+      const gid = head.dataset.group;
+      const hasVisible = rows.some((tr) => tr.dataset.g === gid && !tr.classList.contains("ui-hide"));
+      head.classList.toggle("ui-hide", !hasVisible);
+    });
     if (shown) shown.textContent = visible === rows.length ? rows.length + " 项" : "显示 " + visible + " / " + rows.length;
   }
-  /* 全列没有说明时收起该列，把宽度让给两条路径 */
+  /* 全列没有说明时收起该列，把宽度让给两条文件名 */
   function applyPlanNoteCol() {
     const tbl = $("planTbl");
     if (!tbl) return;
     const rows = tbl.querySelectorAll("tbody tr");
     let hasNote = false;
     rows.forEach((tr) => {
-      const c = tr.children[4];
+      if (tr.classList.contains("group-head")) return;
+      const c = tr.children[5];
       if (!c) return;
       const t = c.textContent.trim();
       if (t) { hasNote = true; c.title = t; }
@@ -785,8 +826,9 @@
     card.dataset.toolsDone = "1";
     const tools = el("div", "ui-preview-tools",
       '<div class="ui-seg" id="uiPlanFilters"><button type="button" data-f="all" class="on">全部</button>' +
-      '<button type="button" data-f="ok">就绪</button><button type="button" data-f="bad">需处理</button></div>' +
-      '<input class="ui-search" id="uiPlanSearch" type="search" placeholder="搜索文件 / 目标">' +
+      '<button type="button" data-f="change">只看变化</button>' +
+      '<button type="button" data-f="ok">待改名</button><button type="button" data-f="bad">需处理</button></div>' +
+      '<input class="ui-search" id="uiPlanSearch" type="search" placeholder="搜索文件 / 落点 / 目标">' +
       '<span class="ui-shown" id="uiPlanShown"></span>');
     tbl.parentNode.insertBefore(tools, tbl);
     tools.addEventListener("click", (e) => {
@@ -802,26 +844,22 @@
     applyPlanNoteCol();
   }
 
-  /* 日志抽屉：跟随当前页，放进右侧预览底部；规则页放页尾并默认收起 */
+  /* 日志抽屉：跟随当前页，放进右侧预览底部 */
   function logDockHost(page) {
     if (page === "run" || page === "folder") return document.querySelector("#page-" + page + " .ui-preview");
-    if (page === "undo" || page === "target") return document.querySelector("#page-" + page + " .ui-preview");
-    if (page === "rule") return $("page-rule");
     return null;
   }
   function placeLogDock() {
     const wrap = document.querySelector(".logwrap");
     if (!wrap) return;
-    const page = ["run", "folder", "undo", "target", "rule"].find((p) => {
+    const page = ["run", "folder"].find((p) => {
       const n = $("page-" + p);
       return n && n.classList.contains("on");
     });
     const host = page ? logDockHost(page) : null;
     if (!host) return;
     wrap.classList.add("ui-dock");
-    wrap.classList.toggle("dock-bottom", page === "rule");
     if (host !== wrap.parentElement) host.appendChild(wrap);
-    if (page === "rule" && !wrap.dataset.userToggled) wrap.classList.add("closed");
     wrap.dataset.page = page || "";
   }
   function wireLogDock() {
@@ -955,8 +993,9 @@
       const cur = S ? S.planMode : (masterRadio && masterRadio.checked ? "master-only" : "all");
       const total = S ? (S.items || []).length : 0;
       const bad = S ? ((S.stats.error || 0) + (S.stats.conflict || 0)) : 0;
-      foot.textContent = "模式：" + (cur === "master-only" ? "仅命名 Master（不打包）" : "完整打包") +
-        " · 分组格式：" + (dirFmt ? dirFmt.value.trim() : "") +
+      foot.textContent = "模式：" + (cur === "master-only" ? "仅命名 Master（不打包）"
+        : cur === "rename-only" ? "原地改名（全部留在原目录）" : "完整打包") +
+        (cur === "rename-only" ? " · 不建目录" : " · 分组格式：" + (dirFmt ? dirFmt.value.trim() : "")) +
         " · 文件改名：" + (rf && rf.checked ? "开" : "关") +
         (total ? " · 共 " + total + " 项" + (bad ? " · " + bad + " 项需处理" : "") : "");
     }
@@ -1159,11 +1198,12 @@
       const ic = s.querySelector("i");
       if (ic) ic.textContent = i < cur ? "✓" : String(i);
     });
-    /* 双模式按钮：高亮当前模式；计划就绪且模式未变时标签变为执行。 */
+    /* 三模式按钮：高亮当前模式；计划就绪且模式未变时点击即执行。 */
     const masterRadio = $("planModeMaster");
     const curMode = S ? S.planMode : (masterRadio && masterRadio.checked ? "master-only" : "all");
     const locked = !!(S && (S.busy || S.planPending || S.planApplying));
     [["uiModeAll", "all", "完整打包"],
+     ["uiModeRename", "rename-only", "原地改名"],
      ["uiModeMaster", "master-only", "仅命名 Master"]].forEach(([id, mode, label]) => {
       const b = $(id);
       if (!b) return;
@@ -1178,8 +1218,10 @@
     const exec = $("uiExec");
     if (exec) {
       const canRun = ready && n > 0 && !locked;
+      const verb = curMode === "master-only" ? "执行 Master 改名"
+        : curMode === "rename-only" ? "执行原地改名" : "执行重命名";
       exec.disabled = !canRun;
-      exec.textContent = "▶ 执行重命名" + (ready && n > 0 ? " · " + n + " 项" : "");
+      exec.textContent = "▶ " + verb + (ready && n > 0 ? " · " + n + " 项" : "");
     }
     const pill = document.querySelector("#page-run .ui-state");
     if (pill) pill.classList.toggle("ok", ready);
@@ -1202,8 +1244,9 @@
   /* ═══ 2026-11-18 · 默认页 / 上次页 / 说明气泡 / 示例预览 ═══════════════════
      1) 启动默认落在「新建工程目录」；若上次用过别的页，恢复上次那页
      2) 左栏说明文字收进组头「i」气泡，hover 才出现
-     3) 两页没有真实数据时给浅色示例，避免大片空白 */
-  const KNOWN_PAGES = ["rule", "target", "run", "undo", "folder"];
+     3) 两页没有真实数据时给浅色示例，避免大片空白
+     2026-11-20：命名设置 / 分类与去向 / 改名记录 改为弹窗，只有两张工作页 */
+  const KNOWN_PAGES = ["run", "folder"];
   const K_PAGE = "re-ui-refine/page/v1";
 
   function rememberPage() {
@@ -1322,12 +1365,24 @@
   function renderRunDemo() {
     const host = $("planTbl");
     if (!host) return;
+    const rootDirNow = ($("runRoot") && $("runRoot").value || "").trim();
+    /* 之前按空态画的示例表，在选了目录之后要收掉：假条目比空白更容易被误读 */
+    if (rootDirNow && host.querySelector("table.ui-demo")) {
+      host.innerHTML = '<div class="empty">已选目录 · 点「生成计划」列出待改名条目</div>';
+      return;
+    }
     if (host.querySelector("table")) return;            /* 已有真实计划 */
     const empty = host.querySelector(".empty");
     if (!empty) return;
     const msg = empty.textContent || "";
-    if (!/先选目录|点「生成计划」|没有文件/.test(msg)) return;   /* 正在生成/已取消之类不动 */
+    if (!/先选目录|点「生成计划」|没有文件|已选目录/.test(msg)) return;   /* 正在生成/已取消之类不动 */
     if (host.querySelector("table.ui-demo")) return;
+    /* 2026-11-20：已经选了目录就是真实场景，再塞 4 条假条目会被当成真实结果 —
+       只留一句「点生成计划」，示例表仅在没有目录时当形状示意 */
+    if (rootDirNow) {
+      host.innerHTML = '<div class="empty">已选目录 · 点「生成计划」列出待改名条目</div>';
+      return;
+    }
     const rows = [
       ["示例", "MIX", "\\31-片名D_261116_7F\\Audio\\片名 01集_MIX.wav", "\\Audio\\片名 01集_MIX.wav", "同名归位"],
       ["示例", "STEM", "\\导出\\片名 02集_DX.wav", "\\Audio\\片名 02集_DX STEM.wav", "分轨改名"],
@@ -1372,6 +1427,12 @@
       tipifyNotes(document.querySelector("#page-run .cols>.card:first-child"));
       renderFolderDemo();
       renderRunDemo();
+      /* 目录一填上，示例表就要撤掉（也要在输入时就撤，而不是等下次启动） */
+      const rootEl = $("runRoot");
+      if (rootEl && !rootEl.dataset.demoBound) {
+        rootEl.dataset.demoBound = "1";
+        rootEl.addEventListener("input", () => { renderRunDemo(); });
+      }
       rememberPage();
       restoreStartPage();
       updateFlow();
@@ -1380,7 +1441,7 @@
       document.addEventListener("click", (e) => {
         if (e.target.closest("nav.naming-nav [id^='tab-']")) setTimeout(placeLogDock, 0);
       }, true);
-      ["run", "folder", "undo", "target", "rule"].forEach((p) => {
+      ["run", "folder"].forEach((p) => {
         const n = $("page-" + p);
         if (n) new MutationObserver(placeLogDock).observe(n, { attributes: true, attributeFilter: ["class"] });
       });

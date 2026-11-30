@@ -1,0 +1,262 @@
+/* ═══════════════════════════════════════════════════════════════════
+   7F-IDW 家族皮肤 · Rename Project（2026-11-27）
+   蓝黑白 / 1px 边框 / 圆角 4·6 / 单一 Action 蓝 #6aa9e0
+   最后加载，覆盖 re-apple + ui-refine 的 999px 药丸与灰色强调。
+   ═══════════════════════════════════════════════════════════════════ */
+body.re-apple-ui{
+  /* —— 家族唯一强调色（Action）—— */
+  --fam-action:#6aa9e0;
+  --fam-action-hi:#8fc2ec;
+  --fam-action-lo:#4d92cf;
+  --fam-action-wash:#15283a;
+  --fam-action-line:#2f6ea8;
+  /* —— 灰阶（surface 0→3）—— */
+  --fam-s0:#0d1015;
+  --fam-s1:#14181f;
+  --fam-s2:#1a1f28;
+  --fam-s3:#20262f;
+  --fam-alt:#171c24;
+  --fam-line:#333b47;
+  --fam-line-soft:#242a34;
+  --fam-edge-hover:#414b59;
+  --fam-text:#dfe6f0;
+  --fam-text2:#97a3b6;
+  --fam-text3:#6b7788;
+  --fam-text-off:#4d5764;
+  --fam-success:#8dcbb7;
+  --fam-danger:#d4635c;
+  --fam-warn:#e8c076;
+  --fam-mono:"Consolas","Cascadia Mono",ui-monospace,monospace;
+
+  /* 接管旧主题变量，让卡片/输入/页签一起收圆角 */
+  --re-primary:var(--fam-action);
+  --re-primary-hover:var(--fam-action-hi);
+  --re-control-radius:4px;
+  --re-inner-radius:4px;
+  --re-radius:6px;
+  --re-line:var(--fam-line-soft);
+  --re-soft:var(--fam-s3);
+  --re-field:var(--fam-s2);
+  --re-panel:var(--fam-s1);
+  --accent:var(--fam-action);
+  --accent-d:var(--fam-action-hi);
+  --blue:var(--fam-action);
+  --btn-radius:4px;
+  --radius:6px;
+}
+
+/* ══ ① 顶栏：54px 工业工作台（贴边、1px 底线，不再做成悬浮卡片） ══ */
+body.re-apple-ui header.hero{
+  height:56px;min-height:56px;margin:0!important;padding:0 16px!important;
+  background:var(--fam-s1)!important;
+  border:0!important;border-bottom:1px solid var(--fam-line-soft)!important;border-radius:0!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  gap:16px!important;
+}
+
+/* 字标：蓝点 + 全大写英文名，单色 + 一个强调 */
+body.re-apple-ui .hero-brand{display:flex;align-items:center;gap:9px;flex:none;min-width:0}
+body.re-apple-ui .hero-brand .hb-dot{width:8px;height:8px;border-radius:2px;background:var(--fam-action);flex:none}
+body.re-apple-ui .hero-brand .hb-name{
+  font:600 14px/1 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--fam-text);white-space:nowrap}
+body.re-apple-ui .hero-brand .hb-name em{font-style:normal;color:var(--fam-action)}
+body.re-apple-ui .hero-ver{
+  font:11px/1 var(--fam-mono);color:var(--fam-text3);
+  padding:3px 6px;border:1px solid var(--fam-line-soft);border-radius:3px;
+  letter-spacing:.02em;white-space:nowrap}
+
+/* 旧位图 logo 已移除；若残留 image，一律隐藏 */
+body.re-apple-ui header.hero img.brand-mark{display:none!important}
+
+/* ══ ② 页签：文字导航，选中 = 蓝字 + 洗底 + 1px 蓝线 ══ */
+body.re-apple-ui nav.naming-nav{
+  margin:0!important;padding:0!important;gap:2px!important;
+  background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.re-apple-ui nav.naming-nav .tab{
+  height:32px;min-height:32px;padding:0 12px!important;
+  display:inline-flex;align-items:center;gap:6px;
+  border:1px solid transparent!important;border-radius:4px!important;
+  background:transparent!important;color:var(--fam-text2)!important;
+  font-size:12.5px!important;font-weight:500!important;letter-spacing:0!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.re-apple-ui nav.naming-nav .tab:not(.on):hover{
+  background:var(--fam-s3)!important;color:var(--fam-text)!important}
+/* ui-refine 用「实心蓝块」当选中态（body.ui-a header.hero nav.tabs .tab.on !important），
+   这里用同等强度压回工作台口径：洗底 + 1px 蓝线 + 蓝字，避免顶栏出现一块亮蓝。 */
+body.re-apple-ui.ui-refine header.hero nav.tabs.naming-nav .tab.on,
+body.re-apple-ui.ui-a header.hero nav.tabs.naming-nav .tab.on,
+body.re-apple-ui header.hero nav.tabs .tab.on{
+  background:var(--fam-action-wash)!important;background-image:none!important;
+  border:1px solid var(--fam-action-line)!important;
+  color:var(--fam-action-hi)!important;font-weight:600!important;box-shadow:none!important}
+body.re-apple-ui nav.naming-nav .tab .icon{width:15px;height:15px;stroke-width:1.5}
+
+/* 主题切换：安静的小描边按钮 */
+body.re-apple-ui .mode-sw{
+  height:28px!important;min-height:28px!important;padding:0 10px!important;
+  border:1px solid var(--fam-line)!important;border-radius:4px!important;
+  background:var(--fam-s2)!important;color:var(--fam-text2)!important;
+  font-size:12px!important;line-height:26px!important;box-shadow:none!important}
+body.re-apple-ui .mode-sw:hover{color:var(--fam-text)!important;border-color:var(--fam-edge-hover)!important}
+
+/* ══ ③ 操作工具条：6px 卡片，1px 描边，无阴影 ══ */
+body.re-apple-ui .naming-nav~main .action-toolbar{
+  padding:8px 10px!important;margin:0 0 12px!important;gap:8px!important;
+  border:1px solid var(--fam-line-soft)!important;border-radius:6px!important;
+  background:var(--fam-s1)!important;background-image:none!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.re-apple-ui .action-buttons{gap:8px!important;align-items:center}
+
+/* ══ ④ 按钮契约：高 28 / 圆角 4 / 1px / 洗底描边彩字（不是实心色块） ══ */
+body.re-apple-ui :is(.btn,.btn.sm,.gt-btn,.gt-actions button,.format-fields .btn){
+  height:28px!important;min-height:28px!important;padding:0 12px!important;
+  border:1px solid var(--fam-line)!important;border-radius:4px!important;
+  background:var(--fam-s2)!important;background-image:none!important;
+  color:var(--fam-text)!important;
+  font-size:12.5px!important;font-weight:500!important;line-height:26px!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  transition:background-color .12s,border-color .12s,color .12s}
+body.re-apple-ui :is(.btn,.gt-btn,.gt-actions button):hover{
+  background:var(--fam-s3)!important;border-color:var(--fam-edge-hover)!important;color:#fff!important;filter:none!important}
+body.re-apple-ui :is(.btn,.gt-btn,.gt-actions button):active{background:var(--fam-s2)!important}
+body.re-apple-ui .btn.sm,.re-apple-ui .format-fields .btn{
+  height:24px!important;min-height:24px!important;padding:0 9px!important;
+  font-size:11.5px!important;line-height:22px!important}
+body.re-apple-ui .btn.primary{
+  background:var(--fam-action-wash)!important;border-color:var(--fam-action-line)!important;
+  color:var(--fam-action)!important;font-weight:600!important}
+body.re-apple-ui .btn.primary:hover{
+  background:#1b3448!important;border-color:var(--fam-action)!important;color:var(--fam-action-hi)!important}
+body.re-apple-ui .btn.primary:disabled{
+  background:var(--fam-s1)!important;border-color:var(--fam-line-soft)!important;
+  color:var(--fam-text-off)!important;opacity:1!important;cursor:not-allowed!important}
+body.re-apple-ui .btn:disabled{cursor:not-allowed!important;color:var(--fam-text-off)!important;border-color:var(--fam-line-soft)!important;opacity:1!important}
+body.re-apple-ui .btn.danger{background:transparent!important;border:1px solid var(--fam-danger)!important;color:var(--fam-danger)!important}
+body.re-apple-ui .btn.danger:hover{background:#2a1a1c!important;border-color:#e07a72!important;color:#e07a72!important}
+body.re-apple-ui :is(button,input,select,textarea,summary):focus-visible{outline:1px solid var(--fam-action)!important;outline-offset:1px!important}
+
+/* 工具条内的按钮统一 26px：24 与 28 混排会看出一高一低 */
+body.re-apple-ui :is(header.hero,.action-toolbar) :is(.btn,.btn.sm){
+  height:26px!important;min-height:26px!important;font-size:12px!important;line-height:24px!important}
+
+/* 开关：轨道压到线蓝，别用高亮实心块 */
+body.re-apple-ui label.check.ui-switch input[type=checkbox]{
+  border-color:var(--fam-line)!important;background:var(--fam-s3)!important}
+body.re-apple-ui label.check.ui-switch input[type=checkbox]:checked{
+  background:var(--fam-action-line)!important;border-color:var(--fam-action-line)!important}
+
+/* 按钮组 / 小分段：同一套 24-26px 静音轨道，选中只用洗底，不铺实心色 */
+body.re-apple-ui.ui-a .ui-modeseg{
+  display:inline-flex!important;align-self:flex-start;flex:none!important;
+  gap:2px!important;padding:2px!important;margin:0 0 10px!important;
+  background:var(--fam-s1)!important;border:1px solid var(--fam-line-soft)!important;border-radius:5px!important}
+body.re-apple-ui.ui-a .ui-modeseg .btn{
+  flex:0 0 auto!important;height:24px!important;min-height:24px!important;
+  padding:0 10px!important;border-radius:3px!important;
+  border:1px solid transparent!important;background:transparent!important;
+  color:var(--fam-text2)!important;font-size:12px!important;font-weight:500!important;line-height:22px!important}
+body.re-apple-ui.ui-a .ui-modeseg .btn:hover{color:var(--fam-text)!important;background:var(--fam-s3)!important;border-color:transparent!important}
+body.re-apple-ui.ui-a .ui-modeseg .btn.primary{
+  background:var(--fam-action-wash)!important;border-color:var(--fam-action-line)!important;
+  color:var(--fam-action-hi)!important;font-weight:600!important}
+body.re-apple-ui.ui-a .ui-modeseg .btn.primary:hover{background:#1b3448!important;border-color:var(--fam-action)!important}
+
+body.re-apple-ui.ui-a .ui-seg{
+  gap:2px!important;padding:2px!important;border-radius:4px!important;
+  background:var(--fam-s1)!important;border:1px solid var(--fam-line-soft)!important}
+body.re-apple-ui.ui-a .ui-seg button{
+  padding:2px 9px!important;border-radius:3px!important;
+  color:var(--fam-text2)!important;font-size:11.5px!important}
+body.re-apple-ui.ui-a .ui-seg button:hover{color:var(--fam-text)!important}
+body.re-apple-ui.ui-a .ui-seg button.on{
+  background:var(--fam-action-wash)!important;color:var(--fam-action-hi)!important;
+  box-shadow:inset 0 0 0 1px var(--fam-action-line)!important;font-weight:600!important}
+
+/* ══ ⑤ 计划模式分段控件：28px，洗底，不铺满强调色 ══ */
+body.re-apple-ui .plan-mode-track{
+  min-height:28px!important;padding:0!important;
+  border:1px solid var(--fam-line)!important;border-radius:4px!important;background:var(--fam-s1)!important}
+body.re-apple-ui .plan-mode-indicator{
+  inset:0 auto 0 0!important;width:50%!important;border-radius:3px!important;
+  background:var(--fam-action-wash)!important;box-shadow:inset 0 0 0 1px var(--fam-action-line)!important}
+body.re-apple-ui .plan-mode-option{
+  min-height:26px!important;height:26px!important;padding:0 10px!important;
+  border-radius:3px!important;color:var(--fam-text2)!important;font-size:12px!important;font-weight:500!important}
+body.re-apple-ui #planModeAll:checked~.plan-mode-track #btnPlan,
+body.re-apple-ui #planModeMaster:checked~.plan-mode-track #btnMasterOnly{
+  color:var(--fam-action-hi)!important;font-weight:600!important}
+
+/* ══ ⑥ 步骤链：24px 小标签，完成态只留描边，不用实心绿 ══ */
+body.ui-refine .ui-steps{gap:4px!important;margin:0!important}
+body.ui-refine .ui-step{
+  height:24px;padding:0 8px!important;gap:6px!important;
+  border:1px solid var(--fam-line-soft)!important;border-radius:4px!important;
+  background:transparent!important;color:var(--fam-text3)!important;font-size:11.5px!important}
+body.ui-refine .ui-step i{
+  width:14px!important;height:14px!important;border-radius:50%!important;
+  border:1px solid var(--fam-line)!important;background:transparent!important;
+  color:var(--fam-text2)!important;font-size:9.5px!important;font-weight:600}
+body.ui-refine .ui-step.on{color:var(--fam-action)!important;border-color:var(--fam-action-line)!important;background:var(--fam-action-wash)!important}
+body.ui-refine .ui-step.on i{border-color:var(--fam-action-line)!important;color:var(--fam-action)!important;background:transparent!important}
+body.ui-refine .ui-step.done{color:var(--fam-text2)!important}
+body.ui-refine .ui-step.done i{border-color:#3c6a58!important;color:var(--fam-success)!important;background:transparent!important}
+
+/* 右侧状态提示：小描边，不抢戏 */
+body.re-apple-ui .ui-state{
+  border:1px solid var(--fam-line-soft)!important;border-radius:4px!important;
+  padding:0 9px!important;height:24px;color:var(--fam-text2)!important;background:transparent!important}
+body.re-apple-ui .ui-state.ok{color:var(--fam-success)!important}
+body.re-apple-ui .ui-state .toolbar-hint{font-size:11.5px!important}
+
+/* ══ ⑦ 卡片 / 输入 / 表格：把 22px 圆角收回 6 / 4 ══ */
+body.re-apple-ui .card{border-radius:6px!important;border-color:var(--fam-line-soft)!important;box-shadow:none!important}
+body.re-apple-ui .card h2{font-size:14px!important;font-weight:600!important;letter-spacing:0!important;margin-bottom:14px!important}
+body.re-apple-ui .card h2 .tag{font-size:11px!important}
+body.re-apple-ui :is(.field input[type=text],.field textarea,.field select,.search,.appearance-select){
+  height:28px;padding:0 9px!important;border-radius:4px!important;
+  border-color:var(--fam-line-soft)!important;background:var(--fam-s2)!important;
+  font-size:12.5px!important;line-height:26px!important}
+body.re-apple-ui .field select{padding-right:6px!important}
+body.re-apple-ui .field input[type=text]:focus{border-color:var(--fam-action-line)!important}
+body.re-apple-ui .field{margin:8px 0!important}
+body.re-apple-ui :is(.inner,.log,.tbl-wrap){border-radius:4px!important;border-color:var(--fam-line-soft)!important}
+body.re-apple-ui .setting-fold{border-radius:4px!important;border-color:var(--fam-line-soft)!important}
+body.re-apple-ui .rail-info .rows{border-radius:4px!important}
+body.re-apple-ui .rail-info .chips span{border-radius:3px!important}
+body.re-apple-ui .ui-rootlive{border-radius:4px!important}
+body.re-apple-ui #uiTip{border-radius:4px!important}
+
+/* ══ ⑧ 状态条：贴边，1px 顶线 ══ */
+body.re-apple-ui footer.status{
+  margin:0!important;padding:0 16px!important;border:0!important;
+  border-top:1px solid var(--fam-line-soft)!important;border-radius:0!important;
+  background:var(--fam-s1)!important}
+body.re-apple-ui footer.status .status-version{font-family:var(--fam-mono);font-size:11px;color:var(--fam-text3)}
+body.re-apple-ui footer.status .badge{border-radius:3px!important;border:1px solid var(--fam-line-soft)!important;background:transparent!important;font-size:11px!important}
+
+/* ══ ⑨ 弹窗：20px 药丸收成 8px 工作台面板 ══ */
+body.re-apple-ui .rm-sheet{
+  border-radius:8px!important;border-color:var(--fam-line)!important;
+  background:var(--fam-s0)!important;background-image:none!important;
+  box-shadow:0 24px 64px rgba(0,0,0,.5)!important}
+body.re-apple-ui .rm-head{
+  padding:10px 14px!important;border-bottom:1px solid var(--fam-line-soft)!important;
+  background:var(--fam-s1)!important;background-image:none!important}
+body.re-apple-ui .rm-ico{
+  width:26px!important;height:26px!important;border-radius:4px!important;
+  background:var(--fam-s2)!important;border:1px solid var(--fam-line-soft)!important;color:var(--fam-text2)!important}
+body.re-apple-ui .rm-title b{font-size:13px!important;font-weight:600!important}
+body.re-apple-ui .rm-title span{font-size:11.5px!important;color:var(--fam-text3)!important}
+body.re-apple-ui .rm-x{width:26px!important;height:26px!important;border-radius:4px!important}
+body.re-apple-ui .rm-foot{
+  padding:8px 14px!important;border-top:1px solid var(--fam-line-soft)!important;
+  background:var(--fam-s1)!important;background-image:none!important}
+body.re-apple-ui .rm-foot .btn{height:26px!important;min-height:26px!important;font-size:12px!important}
+body.re-apple-ui .rm-foot .rm-hint{font-size:11.5px!important;color:var(--fam-text3)!important}
+
+/* 细滚动条，向家族灰阶靠 */
+body.re-apple-ui ::-webkit-scrollbar{width:8px;height:8px}
+body.re-apple-ui ::-webkit-scrollbar-thumb{background:var(--fam-s3);border-radius:4px}
+body.re-apple-ui ::-webkit-scrollbar-thumb:hover{background:var(--fam-line)}

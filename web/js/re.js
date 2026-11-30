@@ -146,8 +146,12 @@ window.__onShellEvent = onShellEvent;
 window.__onReEvent = onShellEvent;
 
 /* ── 页签路由 ── */
-const PAGES = ["rule", "target", "run", "undo", "folder"];
+/* 2026-11-20：命名设置 / 分类与去向 / 改名记录 不再占顶部页签，
+   改为页面内按钮打开弹窗（js/re-modals.js）。goto("rule") 等旧调用自动落到弹窗。 */
+const PAGES = ["run", "folder"];
+const MODAL_PAGES = { target: "target", undo: "undo" };
 function goto(page) {
+  if (MODAL_PAGES[page] && window.reModal) { window.reModal.open(MODAL_PAGES[page]); return true; }
   if (!PAGES.includes(page)) return false;
   const main = document.querySelector("main");
   if (main) main.scrollTop = 0;
@@ -209,6 +213,9 @@ function fillRule(cfg) {
   updateSample();
 }
 function renderTplTbl() {
+  /* 2026-11-20：模板库（既有分类格式）UI 已撤掉，数据仍留在配置里，
+     这里只在不存在的界面上空转，避免旧入口抛错 */
+  if (!$("tplTbl")) return;
   const tpls = (state.cfg && state.cfg.templates) || [];
   if (!tpls.length) { $("tplTbl").innerHTML = "<div class='empty'>（模板库为空）</div>"; return; }
   $("tplTbl").innerHTML = "<table><thead><tr><th style='width:110px'>名称</th><th>模板</th><th style='width:50px'></th></tr></thead><tbody>" +
@@ -326,6 +333,7 @@ function runParams(mode = "all") {
     date_from_mtime: $("runMtime").checked,
     rename_ep_dirs: $("runRenameDirs").checked,
     rename_subtracks: $("runRenameSubtracks").checked, group_master: $("runGroupMaster").checked, rename_files: $("runRenameFiles").checked, ep_dir_template: $("runDirFormat").value.trim(),
+    keep_in_place: mode === "rename-only",
     template: $("tplGlobal").value.trim(),
     fields: fieldsFromUi(),
     targets: (state.cfg && state.cfg.targets) || [],
@@ -337,13 +345,28 @@ function runParams(mode = "all") {
     params.group_master = false;
     params.rename_files = true;
   }
+  if (mode === "rename-only") {
+    /* 只改名、全部留在原目录：不建集目录，不套 BUS/STEM 子目录 */
+    params.rename_ep_dirs = false;
+    params.group_master = false;
+    params.rename_files = true;
+  }
   return params;
 }
 function filterPlanForMode(plan) {
   if (state.planMode !== "master-only") return plan;
-  const items = (plan.items || []).filter((item) => String(item.target || "").toUpperCase() === "MIX");
-  return { ...plan, items, total: items.length, stats: recomputeStats(items),
-    message: items.length ? plan.message : "没有识别到可命名的 Master（MIX）文件" };
+  const all = plan.items || [];
+  const items = all.filter((item) => String(item.target || "").toUpperCase() === "MIX");
+  const stems = all.filter((item) => String(item.target || "").toUpperCase() !== "MIX").length;
+  let message = plan.message;
+  if (!items.length) {
+    message = all.length
+      ? "没有 MIX 混音成品；当前 " + stems + " 项是 STEM 分轨。"
+        + "（_MX-BUS-Master 名字带 Master，但属于 STEM 分轨，不是混音成品）"
+        + " 如果这个目录本来就没有 Master，请把目标目录选到上一层，或切到「完整打包」。"
+      : "扫描范围内没有音频文件。";
+  }
+  return { ...plan, items, total: items.length, stats: recomputeStats(items), message };
 }
 /* 计划区控件状态：唯一出口。busy / planReady / planApplying 三者在这里统一裁决，
    任何输入控件都不得再直接写 btnApply.disabled（4.3.9 就是三处各写一次导致状态打架）。 */
@@ -351,9 +374,11 @@ function planCount() { return state.stats.rename ?? state.stats[""] ?? 0; }
 function planBad() { return (state.stats.error || 0) + (state.stats.conflict || 0); }
 function syncPlanControls() {
   const masterOnly = state.planMode === "master-only";
+  const renameOnly = state.planMode === "rename-only";
   const n = planCount();
   const apply = $("btnApply");
-  apply.textContent = masterOnly ? "▶ 执行 Master 改名" : "▶ 执行重命名";
+  apply.textContent = masterOnly ? "▶ 执行 Master 改名"
+    : renameOnly ? "▶ 执行原地改名" : "▶ 执行重命名";
   apply.disabled = !!state.busy || !state.planReady || state.planApplying || !n;
   apply.title = state.planApplying ? "正在执行，请等待完成"
     : state.busy ? "有其他任务运行中"
@@ -371,12 +396,18 @@ function syncPlanControls() {
       : state.busy ? "当前有其他任务运行；完成后可继续处理 Master 计划。"
       : state.planReady ? "Master 专用计划：仅改名，文件留在原目录。可执行或取消本次计划。"
       : "Master 专用模式：选择目录后生成计划。")
+    : renameOnly
+    ? (state.planPending ? "正在生成「只改名」计划……可随时中止。"
+      : state.planApplying ? "正在原地改名；不能中途取消，完成后可用改名记录撤销。"
+      : state.busy ? "当前有其他任务运行；完成后可继续处理原地改名计划。"
+      : state.planReady ? "原地改名计划：全部文件留在原目录，只改文件名。"
+      : "只改名模式：不建集目录、不套 BUS/STEM，文件全部留在原目录。")
     : (state.planPending ? "正在生成计划……可随时中止。"
       : state.planApplying ? "正在执行重命名；不能中途取消，完成后可用改名记录撤销。"
       : state.planReady ? "计划已生成；确认预览后执行，或取消本次计划。"
       : "先生成计划，再执行。");
-  /* 模式联动：仅命名 Master 时锁定不参与打包的规则（ui-refine.js 提供，缺失时静默跳过）。 */
-  if (window.uiApplyModeLock) window.uiApplyModeLock(masterOnly ? "master-only" : "all");
+  /* 模式联动：仅命名 Master / 只改名时锁定不参与打包的规则（ui-refine.js 提供，缺失时静默跳过）。 */
+  if (window.uiApplyModeLock) window.uiApplyModeLock(masterOnly ? "master-only" : renameOnly ? "rename-only" : "all");
 }
 async function doPlan(mode = state.planMode) {
   if (!api()) { log("演示态：扫描需在壳内运行（python shell/re_desktop.py）", "info"); return; }
@@ -431,21 +462,103 @@ function makeShortener() {
     return normalized;
   };
 }
-function planRowHtml(it, index, short) {
-  const cls = it.status === "error" || it.status === "conflict" ? "err"
+function pathBase(p) {
+  const s = String(p || "").replaceAll("\\", "/").replace(/\/+$/, "");
+  return s.slice(s.lastIndexOf("/") + 1);
+}
+function pathDir(p) {
+  const s = String(p || "").replaceAll("\\", "/").replace(/\/+$/, "");
+  const i = s.lastIndexOf("/");
+  return i >= 0 ? s.slice(0, i) : "";
+}
+function pathParent(p) {
+  const s = String(p || "").trim().replace(/[\\/]+$/, "");
+  const i = Math.max(s.lastIndexOf("\\"), s.lastIndexOf("/"));
+  return i > 0 ? s.slice(0, i) : s;
+}
+function planRowClass(it) {
+  return it.status === "error" || it.status === "conflict" ? "err"
     : it.status === "excluded" || it.status === "skip" ? "dim" : "ok";
-  return "<tr class='" + cls + "'><td data-i18n-ui>" + esc(STATUS_LABEL[it.status] || it.status) + "</td>" +
-    "<td>" + esc(it.target || "") + "</td>" +
-    "<td title=\"" + esc(it.src) + "\">" + esc(short(it.src)) + "</td>" +
-    "<td title=\"" + esc(it.dst) + "\">" + (it.changed_ !== false ? esc(short(it.dst)) : "—") + "</td>" +
-    "<td style='font-size:11px;color:var(--dim)'>" + esc(it.note || "") + "</td>" +
+}
+function planRowHtml(it, index, short) {
+  const cls = planRowClass(it);
+  const srcName = pathBase(it.src);
+  const dstName = pathBase(it.dst);
+  const srcDir = pathDir(it.src).toLowerCase();
+  const dstDir = pathDir(it.dst).toLowerCase();
+  const sameDir = srcDir === dstDir;
+  const sameName = srcName.toLowerCase() === dstName.toLowerCase();
+  const tg = String(it.target || "").toUpperCase();
+  const destText = sameDir ? "原地" : "换目录";
+  /* 「已是目标命名」在跳过的 15 行里会变成一堵重复墙；组头已给结论，行内不再复述。 */
+  const note = (it.status === "skip" && it.note === "已是目标命名") ? "" : (it.note || "");
+  return "<tr class='" + cls + "' data-g='" + it.__gid + "'>" +
+    "<td><span class='ps-st " + cls + "'>" + esc(STATUS_LABEL[it.status] || it.status) + "</span></td>" +
+    "<td><span class='ps-tg " + (tg === "MIX" ? "mix" : "stem") + "'>" + esc(tg || "-") + "</span></td>" +
+    "<td title=\"" + esc(it.src) + "\">" + esc(srcName) + "</td>" +
+    "<td class='ps-new' title=\"" + esc(it.dst) + "\">" +
+      (sameName && sameDir ? "<span class='ps-same'>同名</span>" : esc(dstName)) + "</td>" +
+    "<td title=\"" + esc(it.dst) + "\">" + esc(destText) + "</td>" +
+    "<td style='font-size:11px;color:var(--dim)'>" + esc(note) + "</td>" +
     "<td>" + (it.status === "error" ? "<button class='btn ghost sm' data-man='" + index + "'>手动</button>" : "") + "</td></tr>";
+}
+function groupPlanItems(items) {
+  const map = new Map();
+  items.forEach((it) => {
+    const d = pathDir(it.dst);
+    const k = d.toLowerCase();
+    let g = map.get(k);
+    if (!g) {
+      g = { dir: d, key: k, items: [], pending: 0, bad: 0, skip: 0, newDir: false,
+            targets: new Set() };
+      map.set(k, g);
+    }
+    g.items.push(it);
+    if (it.status === "") g.pending += 1;
+    if (it.status === "error" || it.status === "conflict") g.bad += 1;
+    if (it.status === "skip" || it.status === "excluded") g.skip += 1;
+    if (it.new_dir) g.newDir = true;
+    if (it.target) g.targets.add(String(it.target).toUpperCase());
+  });
+  const groups = [...map.values()];
+  groups.forEach((g) => g.items.sort((a, b) =>
+    (PLAN_PRIORITY[a.status] ?? 2) - (PLAN_PRIORITY[b.status] ?? 2)));
+  groups.sort((a, b) => (b.bad - a.bad) || (b.pending - a.pending) ||
+    String(a.dir).localeCompare(String(b.dir), "zh"));
+  let flat = [];
+  groups.forEach((g, gi) => {
+    g.gid = gi;
+    g.items.forEach((it) => { it.__gid = gi; flat.push(it); });
+  });
+  return { groups, items: flat };
+}
+function groupHeadHtml(g, short) {
+  const dir = short(g.dir) || "留在原目录";
+  const tg = g.targets.size === 1 ? [...g.targets][0] : "混合";
+  const meta = g.items.length + " 项"
+    + (g.pending ? " · 待改名 " + g.pending : "")
+    + (g.bad ? " · 需处理 " + g.bad : "")
+    + (g.newDir ? " · 新建目录" : "")
+    + (!g.pending && !g.bad ? " · 已合规" : "");
+  return "<tr class='group-head" + (g.pending || g.bad ? "" : " dim") + "' data-group='" + g.gid + "'>" +
+    "<td colspan='7'><span class='gh-dir'>" + esc(dir) + "</span>" +
+    "<span class='ps-tg " + (tg === "MIX" ? "mix" : "stem") + "'>" + esc(tg) + "</span>" +
+    "<span class='gh-meta'>" + esc(meta) + "</span></td></tr>";
 }
 function appendPlanRows(host, from, to, short) {
   const body = host.querySelector("tbody");
   if (!body) return;
   let html = "";
-  for (let i = from; i < to; i += 1) html += planRowHtml(state.items[i], i, short);
+  let lastGid = from > 0 && state.items[from - 1] ? state.items[from - 1].__gid : -1;
+  for (let i = from; i < to; i += 1) {
+    const it = state.items[i];
+    if (it.__gid !== lastGid) {
+      const g = state.groups[it.__gid];
+      if (g) html += groupHeadHtml(g, short);
+      lastGid = it.__gid;
+    }
+    html += planRowHtml(it, i, short);
+  }
   body.insertAdjacentHTML("beforeend", html);
   state.planPage = to;
 }
@@ -468,8 +581,61 @@ function updatePlanMore(host) {
     updatePlanMore(host);
   };
 }
+function emptyPlanHtml(message) {
+  const root = $("runRoot").value.trim();
+  const parent = pathParent(root);
+  const canUp = !!(parent && parent !== root);
+  return "<div class='plan-empty'><div class='pe-title'>" + esc(message || "没有文件") + "</div>" +
+    (canUp ? "<div class='pe-line'>目标是 <code>" + esc(root) + "</code>；" +
+      "如果文件在上一层，可以 <button type='button' class='btn ghost sm' data-parent='1'>改用上层目录</button></div>" : "") +
+    "</div>";
+}
+function planSummaryHtml(short) {
+  const items = state.items;
+  const pending = items.filter((i) => i.status === "").length;
+  const bad = items.filter((i) => i.status === "error" || i.status === "conflict").length;
+  const skipped = items.filter((i) => i.status === "skip" || i.status === "excluded").length;
+  const move = items.filter((i) => i.status === "" &&
+    pathDir(i.src).toLowerCase() !== pathDir(i.dst).toLowerCase()).length;
+  const stay = pending - move;
+  const newDirs = state.groups.filter((g) => g.newDir).length;
+  const mix = items.filter((i) => String(i.target || "").toUpperCase() === "MIX").length;
+  const root = $("runRoot").value.trim();
+  const parent = pathParent(root);
+  const alerts = [];
+  if (!mix) {
+    const acts = [];
+    if (items.length) {
+      acts.push("<button type='button' class='btn ghost sm' data-rename-only='1'>只改名，留在原地</button>");
+    }
+    if (parent && parent !== root) {
+      acts.push("<button type='button' class='btn ghost sm' data-parent='1'>改用上层 " + esc(pathBase(parent)) + "</button>");
+    }
+    alerts.push("<div class='ps-alert'><b>没有 MIX 混音成品：</b>" +
+      "<span>本次 " + items.length + " 项都是 STEM 分轨；<code>_MX-BUS-Master</code> 名字里带 Master，" +
+      "但属于 STEM 分轨，不是混音成品。<code>_Master Hole</code> 已按 MIX 识别。</span>" +
+      (acts.length ? "<span class='ps-actions'>" + acts.join("") + "</span>" : "") +
+      "</div>");
+  }
+  if (!pending && !bad) {
+    alerts.push("<div class='ps-alert ok'><b>没有可执行变更：</b><span>这 " + items.length +
+      " 项都已是目标命名；要重新分组或改格式，请先调整左侧参数再生成计划。</span></div>");
+  }
+  return "<div class='plan-sum'><div class='ps-tiles'>" +
+    "<span class='ps-tile" + (pending ? " hot" : "") + "'><b>" + pending + "</b><i>待改名</i></span>" +
+    "<span class='ps-tile'><b>" + stay + "</b><i>原地改名</i></span>" +
+    "<span class='ps-tile'><b>" + move + "</b><i>换目录</i></span>" +
+    "<span class='ps-tile'><b>" + skipped + "</b><i>跳过</i></span>" +
+    "<span class='ps-tile'><b>" + newDirs + "</b><i>新建目录</i></span>" +
+    (bad ? "<span class='ps-tile bad'><b>" + bad + "</b><i>需处理</i></span>" : "") +
+    "</div><div class='ps-line'>共 " + items.length + " 项 · " + state.groups.length +
+    " 组 · MIX " + mix + " ｜ STEM " + (items.length - mix) +
+    "</div>" + alerts.join("") + "</div>";
+}
 function renderPlan(p, ready = true) {
-  state.items = [...(p.items || [])].sort((a, b) => (PLAN_PRIORITY[a.status] ?? 2) - (PLAN_PRIORITY[b.status] ?? 2));
+  const grouped = groupPlanItems([...(p.items || [])]);
+  state.items = grouped.items;
+  state.groups = grouped.groups;
   state.stats = p.stats || {};
   state.planReady = ready;
   /* 只有拿到真实计划（ready=true）才算扫描结束；占位渲染不动 pending，
@@ -486,16 +652,27 @@ function renderPlan(p, ready = true) {
   syncPlanControls();
   const host = $("planTbl");
   if (!state.items.length) {
-    host.innerHTML = "<div class='empty'>（" + esc(p.message || "没有文件") + "）</div>";
+    host.innerHTML = emptyPlanHtml(p.message);
+    host.onclick = (event) => {
+      const ro = event.target.closest("[data-rename-only]");
+      if (ro) { doPlan("rename-only"); return; }
+      const up = event.target.closest("[data-parent]");
+      if (up) { $("runRoot").value = pathParent($("runRoot").value.trim()); doPlan("all"); }
+    };
     return;
   }
-  host.innerHTML = "<table><thead><tr>" +
-    "<th style='width:64px'>状态</th><th style='width:56px'>目标</th><th style='width:190px'>原路径</th>" +
-    "<th>目标路径</th><th style='width:150px'>说明</th><th style='width:56px'></th>" +
+  const short = makeShortener();
+  host.innerHTML = planSummaryHtml(short) + "<table><thead><tr>" +
+    "<th style='width:58px'>状态</th><th style='width:48px'>目标</th><th>原文件</th>" +
+    "<th>新文件</th><th style='width:86px'>落点</th><th style='width:130px'>说明</th><th style='width:52px'></th>" +
     "</tr></thead><tbody></tbody></table>";
-  appendPlanRows(host, 0, Math.min(state.items.length, PLAN_PAGE_SIZE), makeShortener());
+  appendPlanRows(host, 0, Math.min(state.items.length, PLAN_PAGE_SIZE), short);
   updatePlanMore(host);
   host.onclick = (event) => {
+    const ro = event.target.closest("[data-rename-only]");
+    if (ro) { doPlan("rename-only"); return; }
+    const up = event.target.closest("[data-parent]");
+    if (up) { $("runRoot").value = pathParent($("runRoot").value.trim()); doPlan("all"); return; }
     const btn = event.target.closest("[data-man]");
     if (btn) openManual(+btn.dataset.man);
   };
@@ -550,9 +727,12 @@ async function doApply() {
   const bad = planBad();
   const operation = state.planMode === "master-only"
     ? "即将仅重命名 " + todo.length + " 个 Master 文件，不会移动或打包其他文件。"
+    : state.planMode === "rename-only"
+    ? "即将原地改名 " + todo.length + " 个文件，全部留在原目录，不会新建或移动目录。"
     : "即将重命名/移动 " + todo.length + " 个文件。";
   const confirmed = await confirmModal({
-    title: state.planMode === "master-only" ? "确认执行 Master 改名" : "确认执行重命名",
+    title: state.planMode === "master-only" ? "确认执行 Master 改名"
+      : state.planMode === "rename-only" ? "确认执行原地改名" : "确认执行重命名",
     body: operation + "\n" +
       "· 会生成回溯日志 rename_log_*.csv，可随时撤销\n" +
       "· 如有同名文件将按计划跳过（不会覆盖）" +
@@ -785,14 +965,14 @@ async function init() {
     $(id).addEventListener("input", updateSample);
   });
   $("btnRuleSave").onclick = saveRule;
-  $("btnTplAdd").onclick = () => {
+  if ($("btnTplAdd")) $("btnTplAdd").onclick = () => {
     const name = $("tplNewName").value.trim(), tpl = $("tplNewBody").value.trim();
     if (!name || !tpl) { log("模板名与内容都要填", "err"); return; }
     state.cfg.templates.push({ name: name, tpl: tpl });
     $("tplNewName").value = ""; $("tplNewBody").value = "";
     renderTplTbl(); log("已加模板（记得保存）：" + name, "info");
   };
-  $("btnTplReset").onclick = async () => {
+  if ($("btnTplReset")) $("btnTplReset").onclick = async () => {
     if (!(await confirmModal({ title: "模板库恢复出厂", body: "当前修改会丢弃，恢复为内置模板。", okText: "恢复", danger: true }))) return;
     state.cfg.templates = JSON.parse(JSON.stringify((state.defaults || {}).templates ||
       [{ name: "全格式", tpl: "{片名} {集数}集 {日期} {版本} {用户}_{轨道信息}" }]));
@@ -851,13 +1031,22 @@ async function init() {
 
   if (HAS_BRIDGE()) {
     state.bridgeLoaded=true;
-    
-    await loadAll();
+    /* 2026-11-20：壳桥接常在 DOMContentLoaded 之后 100~400ms 才注入，
+       早先那轮 init 已贴上「演示态不探测」并记了一条演示提示，桥到了却没人擦，
+       界面就成了「有真实配置 + 底部却说演示态」的自相矛盾。进桥分支时清干净。 */
+    if ($("demoTip")) $("demoTip").style.display = "none";
+    $("planText").textContent = "工具已就绪";
     log("✓ 工具已就绪", "ok");
+
+    await loadAll();
   } else {
-    $("demoTip").style.display = "";
-    $("planText").textContent = "演示态不探测";
-    setTimeout(() => log("提示：浏览器演示态——五页真功能需在壳内运行（python shell/re_desktop.py）", "info"), 200);
+    /* 演示态提示延后到 1.5s：桥接晚到时不再留一条假日志和假状态 */
+    setTimeout(() => {
+      if (HAS_BRIDGE()) return;
+      $("demoTip").style.display = "";
+      $("planText").textContent = "演示态不探测";
+      log("提示：浏览器演示态——五页真功能需在壳内运行（python shell/re_desktop.py）", "info");
+    }, 1500);
   }
   initNamingFormats();
   syncPlanControls();
@@ -871,11 +1060,10 @@ else init();
 setTimeout(init, 50);
 setTimeout(init, 400);
 
-window.addEventListener('parametersrestored', () => { syncFormats(); updateSample(); updateNamingSamples(); });
+window.addEventListener('parametersrestored', () => { updateSample(); updateNamingSamples(); });
 
-/* Explicit format objects share the same value across settings and the creation page. */
-const formatPairs = [["ftProjectFormat", "cfgProjectFormat"], ["ftEpFormat", "cfgEpisodeFormat"], ["ftEpPadding", "cfgEpisodePadding"]];
-function syncFormats() { formatPairs.forEach(([main, copy]) => { $(copy).value = $(main).value; }); }
+/* 2026-11-20：命名设置弹窗撤掉后，工程目录格式只在「新建工程目录」页维护，
+   不再有副本需要同步；文件名格式则内嵌在「批量分组改名」页的折叠里。 */
 function folderExample(template, fields, pad=0, required=false) {
   if (!template.trim()) throw Error("命名格式不能为空");
   if (required && !template.includes("{集数}")) throw Error("集数文件夹格式必须包含{集数}");
@@ -887,13 +1075,17 @@ function folderExample(template, fields, pad=0, required=false) {
   return result;
 }
 function updateNamingSamples() {
-  $("runFileSummary").textContent = $("tplGlobal").value || "—";
+  const rf = $("runFileSummary");
+  if (rf) rf.textContent = $("tplGlobal").value || "—";
   const t=window.ToolI18n.translate;
   $("runScanSummary").textContent=t($("runRecursive").checked ? "含子目录" : "仅当前目录") + " · " + $("runExts").value.trim();
   $("runFileModeSummary").textContent=$("runRenameFiles").checked ? ($("tplGlobal").value || "—") : t("保持原名");
   $("runFileModeSummary").title=$("runFileModeSummary").textContent;
   const ft={片名:$("ftName").value || "片名",等级:$("ftLevel").value,日期:$("ftDate").value || "1015",版本:"V01",用户:$("ftUser").value,集数:($("ftEps").value.match(/\d+/)||["24"])[0]};
-  const batch={...fieldsFromUi(),集数:"24",等级:""};
+  /* 实时样例用占位值兜底：项目信息留空时 {片名}{日期} 直接消失，
+     只剩一个「24」，看着像格式丢了——占位符至少把形状说清楚 */
+  const bf = fieldsFromUi();
+  const batch={...bf,片名:bf["片名"]||"片名",日期:bf["日期"]||"1015",版本:bf["版本"]||"V01",集数:"24",等级:""};
   for(const [input, output, fields, padding, required] of [["ftEpFormat","ftNameSample",ft,+$("ftEpPadding").value,true],["runDirFormat","runDirSample",batch,0,true],["ftProjectFormat",null,ft,0,false]]) {
     const el=$(input);let error="";
     try{const text=folderExample(el.value,fields,padding,required);if(output)$(output).textContent=text;}
@@ -902,12 +1094,6 @@ function updateNamingSamples() {
   }
   $("runGroupSummary").textContent=$("runRenameDirs").checked ? $("runDirFormat").value + " → " + $("runDirSample").textContent : t("已关闭");
   $("runGroupSummary").title=$("runGroupSummary").textContent;
-  for(const [inputId,outId,fields,padding,required] of [["cfgProjectFormat","cfgProjectSample",ft,0,false],["cfgEpisodeFormat","cfgEpisodeSample",ft,+$("cfgEpisodePadding").value,true]]) {
-    const el=$(inputId),out=$(outId);let error="";
-    try{out.textContent=folderExample(el.value,fields,padding,required);}
-    catch(e){error=e.message;out.textContent=window.ToolI18n.translate(error);}
-    el.setCustomValidity(error);
-  }
   for (const [output, value] of [["ftTemplateSummary",$("ftTplRoot").value || "—"],["ftProjectSummary",$("ftProjectFormat").value],["ftEpisodeSummary",$("ftEpFormat").value + " → " + $("ftNameSample").textContent]]) {
     $(output).textContent=value;$(output).title=value;
   }
@@ -927,11 +1113,7 @@ function scheduleSamples() {
   samplesTimer = setTimeout(() => { samplesTimer = 0; updateNamingSamples(); }, 60);
 }
 function initNamingFormats() {
-  if(namingBound){syncFormats();updateNamingSamples();return;} namingBound=true;
-  formatPairs.forEach(([main,copy]) => {
-    /* 双向同步只绑 input：change 在 input 之后必然再触发一次，等于同一改动跑两遍 */
-    for(const [from,to] of [[main,copy],[copy,main]]) $(from).addEventListener("input",()=>{ $(to).value=$(from).value;window.ToolPrefs.touch(to);scheduleSamples(); });
-  });
+  if(namingBound){updateNamingSamples();return;} namingBound=true;
   document.querySelectorAll('[data-insert]').forEach(group=>{
     group.innerHTML=group.dataset.fields.split(',').map(field=>'<button type="button" class="btn ghost sm" data-field="'+field+'">'+field+'</button>').join('');
     group.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{const input=$(group.dataset.insert);input.focus();input.setRangeText('{'+btn.dataset.field+'}',input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input',{bubbles:true}));});
@@ -939,9 +1121,15 @@ function initNamingFormats() {
   document.querySelectorAll('[data-ep-format]').forEach(btn=>btn.onclick=()=>{$('ftEpFormat').value=btn.dataset.epFormat;$('ftEpFormat').dispatchEvent(new Event('input',{bubbles:true}));});
   ["runExts","runRecursive","runMtime","ftTplRoot","ftPtx","ftName","ftLevel","ftDate","ftUser","ftEps","ftEpPadding","ftEpFormat","ftProjectFormat","runDirFormat","runRenameDirs","runRenameFiles","tplGlobal","fProject","fDate","fVer","fUser"].forEach(id=>$(id).addEventListener('input',scheduleSamples));
   ['ftEpPadding','ftPtx'].forEach(id=>$(id).addEventListener('change',scheduleSamples));
+  /* 文件名格式编辑器已内嵌在本页折叠里：勾上「文件改名」自动展开，别让设置藏在关着的抽屉里 */
+  const rrf=$("runRenameFiles"), rfd=$("runFileDetails");
+  if(rrf&&rfd){
+    const syncFileFold=()=>{ if(rrf.checked) rfd.open=true; };
+    rrf.addEventListener("change",syncFileFold);
+    syncFileFold();
+  }
   ['runRenameDirs','runRenameFiles','runGroupMaster','runRenameSubtracks'].forEach(id=>$(id).addEventListener('change',()=>{state.items=[];state.stats={};renderPlan({items:[],message:'选项已改变，请重新生成计划'});updateNamingSamples();}));
-  $('editFileFormat').onclick=()=>goto('rule');
-  syncFormats();updateNamingSamples();
+  updateNamingSamples();
 }
 
 /* App version comes from the same manifest consumed by the native shell and builder. */
@@ -950,6 +1138,8 @@ function showAppVersion() {
   if (!currentAppVersion) return;
   const el = document.getElementById('statusVersion');
   if (el) el.textContent = '统一命名归位 | v' + currentAppVersion;
+  const hv = document.getElementById('heroVer');
+  if (hv) hv.textContent = 'v' + currentAppVersion;
   document.title = window.ToolI18n.translate('Rename Project') + ' v' + currentAppVersion;
 }
 fetch('app-versions.json', {cache:'no-store'}).then(r => {
@@ -962,3 +1152,4 @@ fetch('app-versions.json', {cache:'no-store'}).then(r => {
 window.addEventListener('languagechanged',showAppVersion);
 
 window.addEventListener("languagechanged",()=>{if(namingBound)updateNamingSamples();});
+

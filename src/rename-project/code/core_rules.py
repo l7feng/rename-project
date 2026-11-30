@@ -79,8 +79,12 @@ DEFAULT_TEMPLATES = [
 # 注意：17 集（更早交付的全格式 BUS/STEM）在此默认下会被改名，属预期行为
 # （用户 2026-09-23 明确拍板「17 集也统一成新风格」）。
 DEFAULT_TARGETS = [
+    # 2026-11-25 用户报障（祝福 11~23 集）：MIX 出厂绑死「全格式」后，
+    # 文件名格式里不含 {用户} 时渲染出 `祝福 11集 1125 V01 _Master`
+    # —— 多一个空格，且与界面「命名格式默认跟随文件名格式」相反。
+    # 改为跟随全局文件名格式；确实需要 `_Master` 时在目标表选「单独设置」。
     {"name": "MIX", "dir": "", "enabled": True, "eps": "",
-     "note": "混音成品/终稿 → 集根目录", "templates": [_TPL_FULL], "tpl_name": "全格式"},
+     "note": "混音成品/终稿 → 集根目录", "templates": [], "tpl_name": "跟随文件名格式"},
     {"name": "BUS", "dir": "BUS", "enabled": True, "eps": "",
      "note": "总线分轨 → <集目录>/BUS", "templates": [_TPL_SHORT], "tpl_name": "短格式"},
     {"name": "STEM", "dir": "STEM", "enabled": True, "eps": "",
@@ -91,6 +95,12 @@ DEFAULT_TARGETS = [
 
 # 归位目录名（识别「集目录」时要向上剥掉的层）
 CATEGORY_DIR_NAMES = ("MIX", "MIX-MASTER", "BUS", "STEM", "Stem", "AIFX")
+
+# 工程根下的固定容器目录（2026-11-27 用户报障：目标目录选工程根时，
+# FinalMix 被当成「集目录」改名，Master 被搬出 FinalMix）。
+# 这些名字只表示「装东西的盒子」，绝不能被集前缀渲染结果替换。
+CONTAINER_DIR_NAMES = ("FinalMix", "Project", "Audio", "Video", "Revision",
+                       "Stem", "BUS", "MIX", "AIFX", "归档")
 
 
 # ---------------------------------------------------------------------------
@@ -152,9 +162,15 @@ DEFAULT_RULES = _DEFAULT_RULES_DEMO + [
     ["MIX", r"^{片名}\s+{集数}\s+{日期}\s+{版本}\s+{用户}_Master(?:\s+BUS)?$", "Master"],
     ["MIX", r"^{片名}\s+{集数}\s+{日期}\s+{版本}\s+{用户}_(?P<info>MIX|MIX-MASTER)$", "\\g<info>"],
     ["MIX", r"^{片名}\s+{集数}\s+{日期}\s+{版本}\s+{用户}$", "Master"],
+    # Master Hole 是混音终稿的一种（用户 2026-11-27 报障：之前被 STEM 兜底吃掉）。
+    # 关键词兜底：轨道信息里出现 Master / Mix（不区分大小写）→ MIX。
+    # 先排除 MX-BUS-Master / DX-BUS-Master 这类总线分轨，否则 STEM 会被误收成 MIX。
+    ["MIX", r"^{片名}\s+{集数}\s+{日期}\s+{版本}\s+{用户}_(?P<info>(?i:(?!(?:DX|FX|MX)[- ]BUS).*(?:Master|Mix).*))$", "\\g<info>"],
     # 裸集数：剧甲20_Master BUS  /  剧甲20_Master
     ["MIX", r"^{片名}\s*{裸集数}_Master\s+BUS$", "Master"],
     ["MIX", r"^{片名}\s*{裸集数}_Master$", "Master"],
+    # 裸集数关键词兜底：剧甲20_Master Hole / 剧甲20_Mix 1 / 剧甲20_masterhole
+    ["MIX", r"^{片名}\s*{裸集数}_(?P<info>(?i:(?!(?:DX|FX|MX)[- ]BUS).*(?:Master|Mix).*))$", "\\g<info>"],
 
     # ==================== STEM：分段素材 ====================
     # 全格式 + 自由轨道信息：..._DX 1 / ..._Ai FX 1 / ..._MX Verb ST / ..._DX UI
@@ -409,7 +425,7 @@ def collect_cohort_metadata(paths, rules):
     return defaults, versions
 
 
-def identify(filename, rules, targets=None):
+def _identify_once(filename, rules, targets=None):
     """识别一个文件名（不含扩展名）。识别不了返回 None。
 
     返回 Hit(target, ep, info, captured)：
@@ -470,6 +486,21 @@ def identify(filename, rules, targets=None):
     return None
 
 
+def identify(filename, rules, targets=None):
+    """识别一个文件名（不含扩展名）。识别不了返回 None。
+
+    2026-11-25 修：旧版在「用户」字段为空时渲染出 `V01 _Master`（版本与下划线
+    之间多一个空格），这种名字是本工具自己产出的，必须能认回来，否则执行后的
+    自动重扫会 13/13 全报「无规则命中」。直接匹配失败时把「空白 + _」折叠后再试。
+    """
+    hit = _identify_once(filename, rules, targets)
+    if hit is None:
+        relaxed = re.sub(r"\s+_", "_", str(filename or ""))
+        if relaxed != filename:
+            hit = _identify_once(relaxed, rules, targets)
+    return hit
+
+
 def render(template, ep_raw, info, fields, captured=None):
     """按模板渲染新文件名主体（**不含扩展名**）。
 
@@ -507,12 +538,17 @@ def render(template, ep_raw, info, fields, captured=None):
     vals["类型"] = vals["轨道信息"]   # 兼容旧模板里的 {类型}
     vals.setdefault("用户", "")
     try:
-        return tpl.format(**vals)
+        out = tpl.format(**vals)
     except KeyError as e:
         raise RuleError("模板里有未知占位符: %s（可用: %s）"
                         % (e, "/".join(TEMPLATE_FIELDS)))
     except (IndexError, ValueError) as e:
         raise RuleError("模板格式错误: %s" % e)
+    # 2026-11-25 修：`{用户}` 为空时，模板里的空格会原样留下，
+    # 渲染出 `祝福 11集 1125 V01 _Master` —— 版本与下划线之间多一个空格，
+    # 而识别规则要求 `{版本} {用户}_Master`，等于「自己生成的名字自己认不回来」。
+    # 只折叠「空白 + 下划线」，不动其他分隔。
+    return re.sub(r"\s+_", "_", out)
 
 
 def normalize_info(info):
@@ -531,7 +567,7 @@ def normalize_info(info):
 
 
 def build_item(path, template, rules, fields, root=None, targets=None,
-               rename_ep_dirs=True, date_from_mtime=True, rename_files=True, ep_dir_template=None, group_master=True, rename_subtracks=True, master_version=None):
+               rename_ep_dirs=True, date_from_mtime=True, rename_files=True, ep_dir_template=None, group_master=True, rename_subtracks=True, master_version=None, keep_in_place=False):
     """对单个文件算出 (目标绝对路径, Hit, 是否需新建集目录)。识别不了返回 None。
 
     落点规则（root＝用户在「目标目录」里选的根）：
@@ -549,14 +585,25 @@ def build_item(path, template, rules, fields, root=None, targets=None,
         return None
     hit.captured["版本"] = master_version if master_version and hit.target.upper() != "MIX" else normalize_version(hit.captured.get("版本"))
 
-    if not group_master and hit.target.upper() == "MIX":
+    if keep_in_place:
+        # 2026-11-27：用户要「只改名，全部留在原目录」。
+        # 此时不计算集目录、不套 BUS/STEM 子目录，只在原文件夹里渲染新文件名。
+        dst_dir, need_new_ep = folder, False
+    elif not group_master and hit.target.upper() == "MIX":
         dst_dir, need_new_ep = folder, False
     else:
         ep_dir, need_new_ep = _resolve_ep_dir(folder, root, hit, fields, targets,
                                               rename_ep_dirs=rename_ep_dirs, ep_dir_template=ep_dir_template)
         t = target_map(targets).get(hit.target.upper())
         sub = str((t or {}).get("dir") or "").strip()
-        dst_dir = os.path.join(ep_dir, sub) if sub else ep_dir
+        if sub and _name_has_category_suffix(os.path.basename(ep_dir), sub):
+            sub = ""   # 目录名已带 `… STEM` → 不再套一层 STEM\
+        if sub and need_new_ep:
+            # 新建的集目录沿用「分类并进目录名」：`太阳神 11集 STEM\`，
+            # 与用户手动整理的 FinalMix / Stem 模板一致，不再生成 `…集\STEM\` 两层。
+            dst_dir = ep_dir + " " + sub
+        else:
+            dst_dir = os.path.join(ep_dir, sub) if sub else ep_dir
 
     new_stem = _render_for_target(hit, template, dict(fields or {}, 原始名=stem), targets) if rename_files and (rename_subtracks or hit.target.upper() == "MIX") else None
     if new_stem is None:                    # 「保持原名」→ 沿用源名
@@ -593,36 +640,131 @@ def _is_category_dir(name):
     return any(n.casefold() == c.casefold() for c in CATEGORY_DIR_NAMES)
 
 
+def _is_container_dir(name):
+    """是否是工程根下的固定容器（FinalMix / Project / Stem …）。"""
+    n = str(name or "").strip()
+    return any(n.casefold() == c.casefold() for c in CONTAINER_DIR_NAMES)
+
+
+def _category_subdirs(targets):
+    """目标表里所有非空的「归位目录」名（BUS / STEM / …），保持顺序去重。"""
+    out = []
+    for t in (targets or []):
+        s = str((t or {}).get("dir") or "").strip()
+        if s and s.casefold() not in [x.casefold() for x in out]:
+            out.append(s)
+    return out
+
+
+def _name_has_category_suffix(name, sub):
+    """目录名是否已把某个分类名并在尾部（`太阳神 01集 STEM` / `…_BUS`）。"""
+    n = str(name or "").strip()
+    s = str(sub or "").strip()
+    if not n or not s:
+        return False
+    nf, sf = n.casefold(), s.casefold()
+    if nf == sf:
+        return True
+    for sep in (" ", "_", "-"):
+        tail = sep + sf
+        if len(nf) > len(tail) and nf.endswith(tail):
+            return True
+    return False
+
+
+def _split_category_suffix(name, cats):
+    """把「…集 STEM」拆成 (去掉分类后的前缀, 原样后缀)；没带分类后缀时后缀为 ''。
+
+    2026-11-27 用户理想模板：`FinalMix\\太阳神 01集 STEM\\太阳神 01_D&F.wav`
+    —— 集目录已经把分类写进名字里，不能再套一层 `STEM\\`。
+    """
+    n = str(name or "").strip()
+    nf = n.casefold()
+    for cat in (cats or []):
+        c = str(cat or "").strip()
+        if not c:
+            continue
+        cf = c.casefold()
+        if nf == cf:
+            return "", n
+        for sep in (" ", "_", "-"):
+            tail = sep + cf
+            if len(nf) > len(tail) and nf.endswith(tail):
+                head = n[: len(n) - len(tail)].rstrip(" _-")
+                if head:
+                    return head, n[len(n) - len(tail):]
+    return n, ""
+
+
+def _container_base(d, root_abs):
+    """从文件所在目录向上找最近的固定容器目录；找不到就回落 root。
+
+    目的：目标目录选成工程根时，Master 仍应归到 `FinalMix\\<集目录>`，
+    而不是把 FinalMix 改名成 `<集目录>` 搬到工程根。
+    """
+    probe = d
+    while True:
+        if _is_container_dir(os.path.basename(probe)):
+            return probe
+        if os.path.normcase(probe) == os.path.normcase(root_abs):
+            break
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            break
+        probe = parent
+    return root_abs
+
+
 def _resolve_ep_dir(folder, root, hit, fields, targets=None, rename_ep_dirs=True, ep_dir_template=None):
     """返回 (集目录绝对路径, 是否需要新建该目录)。
 
     v1.3.0 起集目录名统一按「集前缀」模板渲染（2026-09-23 用户需求：
     `FinalMix\\13\\` 这类旧目录也要变成 `剧甲 13集 0922 V01 7F`）：
       * 渲染名 == 现名 → 就地（已合规，正是 02/03/04/17~20 集现状）；
-      * 渲染名 != 现名 且是 root 的**直接子目录** → 落到渲染名目录（改名语义）；
-        只限直接子目录 —— 更深层结构（FinalMix/old/13/）不动，保守优先；
-      * 平铺布局（文件直接堆在 root 且 root 不像集目录）→ 新建渲染名集目录。
+      * 渲染名 != 现名 且是「容器目录」（FinalMix/Project/…）的直接子目录
+        → 落到渲染名目录（改名语义）；更深层结构（FinalMix/old/13/）不动；
+      * 平铺布局（文件直接堆在容器目录/root 且该层不像集目录）→ 新建渲染名集目录。
     rename_ep_dirs=False 时回落旧行为（平铺才建目录，其余就地）。
-    """
-    d = os.path.abspath(folder)
-    while _is_category_dir(os.path.basename(d)) and os.path.dirname(d) != d:
-        d = os.path.dirname(d)
 
+    2026-11-27 三处修正（用户以 35-太阳神 的 FinalMix 为理想模板报障）：
+      ① 集前缀与 Master 文件名同构 → 集数按两位补零（`01` 不是 `1`）；
+      ② `FinalMix`/`Project`/`Stem` 这类容器目录永不被当作集目录改名；
+      ③ `太阳神 01集 STEM` 这种「分类已并进目录名」的旧目录保持原样，
+         不再改名成 `…集` 后另套一层 `STEM\\`。
+    """
     root_abs = os.path.abspath(root) if root else None
+    d = os.path.abspath(folder)
+    # 2026-11-27：用户直接把 `…\Stem` 选成目标目录时，Stem 自己就是分类目录，
+    # 不能像 `集目录\STEM\` 那样再往上剥一层 —— 一剥就跳出 root，整页变成“已是目标命名”。
+    # 剥分类目录的前提是：剥完还在 root 之内，且没剥到 root 本身。
+    while _is_category_dir(os.path.basename(d)) and os.path.dirname(d) != d:
+        if root_abs and os.path.normcase(d) == os.path.normcase(root_abs):
+            break
+        parent = os.path.dirname(d)
+        if root_abs:
+            pn = os.path.normcase(parent)
+            rn0 = os.path.normcase(root_abs)
+            if not (pn == rn0 or pn.startswith(rn0 + os.sep)):
+                break
+            if pn == rn0:
+                break   # 分类目录是 root 的直接子级 → 它自己是这一层的“盒子”，不再上剥
+        d = parent
+
     if not root_abs:
         return d, False
     dn, rn = os.path.normcase(d), os.path.normcase(root_abs)
     if not (dn == rn or dn.startswith(rn + os.sep)):
         return d, False                      # 不在 root 之内 → 一律不动
 
+    base = _container_base(d, root_abs)
     cur_name = os.path.basename(d)
-    at_root = (dn == rn)
+    at_base = os.path.normcase(d) == os.path.normcase(base)
     looks_ep = _looks_like_ep_dir(cur_name)
 
     if ep_dir_template is not None and not rename_ep_dirs:
         return d, False
     prefix = ""
-    if rename_ep_dirs or (at_root and not looks_ep):
+    if rename_ep_dirs or (at_base and not looks_ep):
         # 集前缀 = 全格式模板去掉 _轨道信息 段 → 与 Master 文件名同构
         prefix_tpl = "{片名} {集数}集 {日期} {版本} {用户}"
         try:
@@ -630,25 +772,32 @@ def _resolve_ep_dir(folder, root, hit, fields, targets=None, rename_ep_dirs=True
                 prefix = render(prefix_tpl, hit.ep, hit.info, fields, hit.captured)
             elif hit.ep:
                 from naming_formats import render_folder
-                prefix = render_folder(ep_dir_template, dict(fields or {}, **hit.captured, 集数=hit.ep), require_episode=True)
+                # padding=2 与 normalize_ep 的 "%02d" 一致：`1集` → `01集`
+                prefix = render_folder(ep_dir_template,
+                                       dict(fields or {}, **hit.captured, 集数=hit.ep),
+                                       padding=2, require_episode=True)
             # Unnumbered demo projects retain their existing directory.
-        except RuleError:
+        except (RuleError, ValueError):
             prefix = ""
 
-    if at_root and not looks_ep:
-        # 平铺布局：root 直接堆文件
+    if at_base and not looks_ep:
+        # 平铺布局：文件直接堆在容器目录 / root
         if prefix:
-            return os.path.join(root_abs, prefix), True
+            return os.path.join(base, prefix), True
         return d, False
 
     if rename_ep_dirs and prefix and prefix != cur_name \
-            and os.path.dirname(d) == root_abs:
+            and os.path.dirname(d) == base \
+            and not _is_container_dir(cur_name):
+        cats = _category_subdirs(targets)
+        head, tail = _split_category_suffix(cur_name, cats)
+        if tail:
+            if head == prefix:
+                return d, False          # `太阳神 01集 STEM` 已合规，保持单层
+            if head:
+                return os.path.join(base, prefix + tail), True
         # 集目录改名：13/ → 剧甲 13集 0922 V01 7F/
-        # v1.3.1 放宽：不再要求现名「像集目录」（纯数字/含集字）——
-        # 无集数工程的 `示例/` 同样要归位到 `示例Demo 20260923 V02 7F/`。
-        # 只限 root 的直接子目录，更深层结构（FinalMix/old/13/）不动，保守优先；
-        # 且只有识别成功文件的目录才可能被改到（识别失败不产生 dst）。
-        return os.path.join(root_abs, prefix), True
+        return os.path.join(base, prefix), True
     return d, False
 
 
@@ -821,7 +970,7 @@ def count_stats(items):
 
 
 def make_plan(paths, global_template, rules, fields, targets=None, root=None,
-              date_from_mtime=True, rename_ep_dirs=True, rename_files=True, ep_dir_template=None, group_master=True, rename_subtracks=True, should_stop=None):
+              date_from_mtime=True, rename_ep_dirs=True, rename_files=True, ep_dir_template=None, group_master=True, rename_subtracks=True, should_stop=None, keep_in_place=False):
     """生成计划：返回 (items, stats)。
 
     安全闸：
@@ -863,7 +1012,7 @@ def make_plan(paths, global_template, rules, fields, targets=None, root=None,
         try:
             r = build_item(p, global_template, rules, eff_fields, root=root,
                            targets=targets, rename_ep_dirs=rename_ep_dirs,
-                           date_from_mtime=date_from_mtime, rename_files=rename_files, ep_dir_template=ep_dir_template, group_master=group_master, rename_subtracks=rename_subtracks, master_version=version)
+                           date_from_mtime=date_from_mtime, rename_files=rename_files, ep_dir_template=ep_dir_template, group_master=group_master, rename_subtracks=rename_subtracks, master_version=version, keep_in_place=keep_in_place)
         except (RuleError, ValueError) as e:
             items.append(PlanItem(p, p, status="error", note=str(e)))
             continue
@@ -928,7 +1077,7 @@ def guess_info_from_name(filename):
 
 
 def manual_plan_item(path, ep, target, info, template, fields, root=None,
-                     targets=None, rename_ep_dirs=True, rename_files=True, ep_dir_template=None, group_master=True, rename_subtracks=True):
+                     targets=None, rename_ep_dirs=True, rename_files=True, ep_dir_template=None, group_master=True, rename_subtracks=True, keep_in_place=False):
     """人工分类：对识别失败的文件指定「集数 + 目标 + 轨道信息」后重算落点。
 
     识别失败的项没有 Hit（正是因为识别不出来才需要人工），所以这里现造一个，
@@ -940,14 +1089,21 @@ def manual_plan_item(path, ep, target, info, template, fields, root=None,
         return PlanItem(path, path, status="skip", note="文件和文件夹改名均已关闭")
     hit = Hit(target, ep, info, {"版本": normalize_version((fields or {}).get("版本"))}, -1)
     folder = os.path.dirname(os.path.abspath(path))
-    if not group_master and hit.target.upper() == "MIX":
+    if keep_in_place:
+        dst_dir, need_new = folder, False
+    elif not group_master and hit.target.upper() == "MIX":
         dst_dir, need_new = folder, False
     else:
         ep_dir, need_new = _resolve_ep_dir(folder, root, hit, fields, targets,
                                            rename_ep_dirs=rename_ep_dirs, ep_dir_template=ep_dir_template)
         t = target_map(targets).get(str(target or "").strip().upper())
         sub = str((t or {}).get("dir") or "").strip()
-        dst_dir = os.path.join(ep_dir, sub) if sub else ep_dir
+        if sub and _name_has_category_suffix(os.path.basename(ep_dir), sub):
+            sub = ""
+        if sub and need_new:
+            dst_dir = ep_dir + " " + sub          # 与自动流程一致：新集目录并进分类后缀
+        else:
+            dst_dir = os.path.join(ep_dir, sub) if sub else ep_dir
 
     stem, ext = os.path.splitext(os.path.basename(path))
     new_stem = _render_for_target(hit, template, dict(fields or {}, 原始名=stem), targets) if rename_files and (rename_subtracks or hit.target.upper() == "MIX") else None

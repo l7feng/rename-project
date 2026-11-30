@@ -255,6 +255,7 @@ class ReApi(HPreferencesMixin):
         rename_files = bool(params.get("rename_files", cfg.get("rename_files", False)))
         group_master = bool(params.get("group_master", cfg.get("group_master", True)))
         rename_subtracks = bool(params.get("rename_subtracks", cfg.get("rename_subtracks", True)))
+        keep_in_place = bool(params.get("keep_in_place", False))
         ep_dir_template = str(params.get("ep_dir_template", cfg.get("ep_dir_template", "{集数}")))
         paths_arg = params.get("paths")
         preset_paths = None
@@ -280,10 +281,11 @@ class ReApi(HPreferencesMixin):
                 paths, template, rules, fields, targets=targets, root=root,
                 date_from_mtime=date_from_mtime, rename_ep_dirs=rename_ep_dirs,
                 rename_files=rename_files, ep_dir_template=ep_dir_template, group_master=group_master, rename_subtracks=rename_subtracks,
-                should_stop=self._should_stop)
+                keep_in_place=keep_in_place, should_stop=self._should_stop)
             self._plan_ctx = {"root": root, "template": template, "fields": fields,
                               "targets": targets, "rules": rules,
-                              "rename_ep_dirs": rename_ep_dirs, "rename_files": rename_files, "group_master": group_master, "rename_subtracks": rename_subtracks, "ep_dir_template": ep_dir_template}
+                              "rename_ep_dirs": rename_ep_dirs, "rename_files": rename_files, "group_master": group_master, "rename_subtracks": rename_subtracks, "ep_dir_template": ep_dir_template,
+                              "keep_in_place": keep_in_place}
             err_n = stats.get("error", 0) + stats.get("conflict", 0)
             self._emit("计划完成：待处理 %s ｜ 跳过 %s ｜ 错误 %s ｜ 冲突 %s ｜ 排除 %s"
                        % (stats.get("rename", 0), stats.get("skip", 0), stats.get("error", 0),
@@ -317,6 +319,7 @@ class ReApi(HPreferencesMixin):
                                                ctx.get("rename_ep_dirs", True))),
                 rename_files=bool(params.get("rename_files", ctx.get("rename_files", False))),
                 ep_dir_template=params.get("ep_dir_template", ctx.get("ep_dir_template", "{集数}")),
+                keep_in_place=bool(params.get("keep_in_place", ctx.get("keep_in_place", False))),
                 group_master=bool(params.get("group_master", ctx.get("group_master", True))),
                 rename_subtracks=bool(params.get("rename_subtracks", ctx.get("rename_subtracks", True))))
             return {"ok": True, "item": _item_dict(item)}
@@ -338,7 +341,13 @@ class ReApi(HPreferencesMixin):
             todo.append(it)
         if not todo:
             return {"ok": False, "message": "计划里没有「待改名」的文件"}
+        # 日志/审计落在「运行根目录」，不是第一个待改名文件所在的那一层：
+        # 文件散在多个集目录时，原先会随机挑一个集目录写日志，
+        # 既让「改名记录」里混进一堆分散的 csv，也让刚搬空的源目录仍剩一个日志——
+        # list_emptied_dirs 因此永远报「没有空目录」。
         base = os.path.dirname(os.path.abspath(todo[0].src)) or "."
+        if root and os.path.isdir(root):
+            base = os.path.abspath(root)
 
         def job():
             # 审计快照（执行前；写失败只告警不阻断——与 GUI 同语义）
@@ -355,7 +364,11 @@ class ReApi(HPreferencesMixin):
                 self._emit("  警告: 审计文件写入失败 (%s)" % exc, "err")
 
             self._emit("=== 开始执行：待处理 %d ===" % len(todo))
-            done, failed, log_path = r["core"].apply_plan(todo, write_log=True, progress=self._emit)
+            log_path = os.path.join(base, "rename_log_%s.csv"
+                                    % datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
+            done, failed, log_path = r["core"].apply_plan(todo, write_log=True,
+                                                         log_path=log_path,
+                                                         progress=self._emit)
             for s, d2, why in failed[:20]:
                 self._emit("  ✗ %s → %s：%s" % (os.path.basename(s),
                                                 os.path.basename(d2), why), "err")
@@ -419,16 +432,17 @@ class ReApi(HPreferencesMixin):
 
     def undo_log(self, path: str, dry_run: bool = False) -> dict:
         return self._undo_core(lambda: _re()["core"].undo_from_log(path, dry_run=dry_run),
-                               ("dry-run 演练" if dry_run else "撤销"), path)
+                               ("dry-run 演练" if dry_run else "撤销"), path, dry_run=dry_run)
 
     def undo_audit(self, path: str, dry_run: bool = False) -> dict:
         def job_rows():
             rows, _meta = _re()["core"].load_audit(path)
             return _re()["core"].undo_from_rows(rows, dry_run=dry_run)
         return self._undo_core(job_rows,
-                               ("审计 dry-run 演练" if dry_run else "按审计撤销"), path)
+                               ("审计 dry-run 演练" if dry_run else "按审计撤销"), path,
+                               dry_run=dry_run)
 
-    def _undo_core(self, fn, label: str, path: str) -> dict:
+    def _undo_core(self, fn, label: str, path: str, dry_run: bool = False) -> dict:
         r = _re()
 
         def job():
@@ -439,7 +453,34 @@ class ReApi(HPreferencesMixin):
                                                 os.path.basename(old_p), why), "err")
             self._emit("=== %s结束：成功 %d ｜ 失败 %d ===" % (label, len(done), len(failed)),
                        "ok" if not failed else "err")
-            self._emit_event("undo", {"done": len(done), "failed": len(failed)})
+            # 撤销只把文件搬回去，本次新造出来的分组目录（1\BUS、STEM…）会留成空壳。
+            # 按红线「只提示、不自动删」：这里把空壳列出来，用户自己决定要不要回收。
+            if not dry_run and done:
+                shells = []
+                root = os.path.dirname(os.path.abspath(path))   # 日志/审计所在＝运行根，回溯到它就停
+                for new_p, _old_p in done:
+                    d = os.path.dirname(os.path.abspath(new_p))
+                    while d and os.path.isdir(d):
+                        if d == root:
+                            break
+                        try:
+                            if os.listdir(d):
+                                break
+                        except OSError:
+                            break
+                        if d not in shells:
+                            shells.append(d)
+                        parent = os.path.dirname(d)
+                        if parent == d:
+                            break
+                        d = parent
+                if shells:
+                    self._emit("提示：撤销后有 %d 个空目录残留（只提示不删除）：%s"
+                               % (len(shells), "；".join(shells[:8])), "info")
+                self._emit_event("undo", {"done": len(done), "failed": len(failed),
+                                          "emptied": shells[:50]})
+            else:
+                self._emit_event("undo", {"done": len(done), "failed": len(failed)})
 
         return self._run_bg(job, "✓ %s完成" % label)
 
