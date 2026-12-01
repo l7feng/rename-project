@@ -32,4 +32,23 @@ class EpisodeRecognition(unittest.TestCase):
         custom=[['对白',r'^{片名}\s*{裸集数}_(?P<info>DX BUS)$',r'\g<info>']]+c.DEFAULT_RULES
         self.assertEqual(c.identify('心剑 02集_DX BUS',custom).target,'对白')
 
+    def test_noise_word_before_master(self):
+        """2026-12-01 报障：`罪恶诱导 36集 恢复 Master` 全表落空、报「无规则命中」。
+
+        成因是段间用空格、Master 前多一个中文状态词，而所有关键词规则都要求
+        `_` 分隔；唯一能命中的全格式规则又把 Master 当成「用户」吞掉。
+        """
+        for name,ep in [('罪恶诱导 36集 恢复 Master','36'),
+                        ('罪恶诱导 36集 恢复Master','36'),
+                        ('罪恶诱导 36集 最终版 Mix','36'),
+                        ('罪恶诱导 36集 1201 V01 恢复 Master','36'),
+                        ('心剑 12集 Master Hole','12')]:
+            with self.subTest(name=name):
+                h=c.identify(name,c.DEFAULT_RULES)
+                self.assertEqual((h.target,h.ep),('MIX',ep))
+                self.assertTrue('master' in h.info.lower() or 'mix' in h.info.lower())
+                self.assertNotIn('用户',h.captured)   # 关键词不得被当成用户名
+        # BUS 总线分轨不能被这条兜底收成 MIX
+        self.assertEqual(c.identify('心剑 12集_DX BUS',c.DEFAULT_RULES).target,'BUS')
+
 if __name__=='__main__': unittest.main()

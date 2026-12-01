@@ -100,6 +100,10 @@ DEFAULT_TARGETS = [
 # 归位目录名（识别「集目录」时要向上剥掉的层）
 CATEGORY_DIR_NAMES = ("MIX", "MIX-MASTER", "BUS", "STEM", "Stem", "AIFX")
 
+# 分类关键词（小写）。`{用户}` 只认 [A-Za-z0-9]{1,8}，`罪恶诱导 36集 Master`
+# 这种把 Master 当用户名捕获，必须纠正（2026-12-01 报障的连带问题）。
+_CATEGORY_WORDS = frozenset(x.lower() for x in CATEGORY_DIR_NAMES)
+
 # 工程根下的固定容器目录（2026-11-27 用户报障：目标目录选工程根时，
 # FinalMix 被当成「集目录」改名，Master 被搬出 FinalMix）。
 # 这些名字只表示「装东西的盒子」，绝不能被集前缀渲染结果替换。
@@ -175,6 +179,15 @@ DEFAULT_RULES = _DEFAULT_RULES_DEMO + [
     ["MIX", r"^{片名}\s*{裸集数}_Master$", "Master"],
     # 裸集数关键词兜底：剧甲20_Master Hole / 剧甲20_Mix 1 / 剧甲20_masterhole
     ["MIX", r"^{片名}\s*{裸集数}_(?P<info>(?i:(?!(?:DX|FX|MX)[- ]BUS).*(?:Master|Mix).*))$", "\\g<info>"],
+    # 2026-12-01 报障：`罪恶诱导 36集 恢复 Master` —— 集数后面跟的是中文状态词
+    # （恢复 / 备份 / 终稿 / Bounce…）再接 Master，段与段之间是**空格**不是下划线。
+    # 旧表整条落空：所有带 `_` 的关键词规则要不到分隔符，而唯一能命中的
+    # `{片名} {集数} {日期} {版本} {用户}` 又把 `Master` 当成「用户」吞掉
+    # （{用户} 只认字母数字），一遇中文干扰词就报「无规则命中」。
+    # 修法：允许空格分隔、允许 Master/Mix 前带任意状态词；info 段内**不许出现
+    # 下划线**，避免抢走 `…7F_DX Master Verb` 这类本该归 STEM 的分轨名，
+    # BUS 总线分轨（DX/FX/MX BUS）也照样排除。轨道信息仍原样保留。
+    ["MIX", r"^{片名}\s+{集数}\s*(?:{日期}\s+)?(?:{版本}\s+)?(?:{用户}\s+)?(?P<info>(?i:(?!(?:DX|FX|MX)[- ]BUS)[^_]*?(?:Master|Mix)[^_]*))$", "\\g<info>"],
 
     # ==================== STEM：分段素材 ====================
     # 全格式 + 自由轨道信息：..._DX 1 / ..._Ai FX 1 / ..._MX Verb ST / ..._DX UI
@@ -486,6 +499,12 @@ def _identify_once(filename, rules, targets=None):
             if v:
                 v = v.strip()
                 captured[dst] = normalize_date(v) if dst == "日期" else normalize_version(v) if dst == "版本" else v
+        # 2026-12-01：`{用户}` 会把 Master / Mix / STEM 这类目标关键词当用户名吞掉，
+        # 渲染时又多拼一个尾巴。关键词不是用户 —— 退回轨道信息，不写进 captured。
+        u = str(captured.get("用户") or "").strip()
+        if u and u.lower() in _CATEGORY_WORDS:
+            captured.pop("用户", None)
+            info = (info or "").strip() or u
         return Hit(tgt, ep, info, captured, idx)
     return None
 
