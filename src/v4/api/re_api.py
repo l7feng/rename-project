@@ -256,7 +256,7 @@ class ReApi(HPreferencesMixin):
         group_master = bool(params.get("group_master", cfg.get("group_master", True)))
         rename_subtracks = bool(params.get("rename_subtracks", cfg.get("rename_subtracks", True)))
         keep_in_place = bool(params.get("keep_in_place", False))
-        ep_dir_template = str(params.get("ep_dir_template", cfg.get("ep_dir_template", "{集数}")))
+        ep_dir_template = str(params.get("ep_dir_template", cfg.get("ep_dir_template", "{片名} {集数}集 {日期} {版本}")))
         paths_arg = params.get("paths")
         preset_paths = None
         if paths_arg:
@@ -318,7 +318,7 @@ class ReApi(HPreferencesMixin):
                 rename_ep_dirs=bool(params.get("rename_ep_dirs",
                                                ctx.get("rename_ep_dirs", True))),
                 rename_files=bool(params.get("rename_files", ctx.get("rename_files", False))),
-                ep_dir_template=params.get("ep_dir_template", ctx.get("ep_dir_template", "{集数}")),
+                ep_dir_template=params.get("ep_dir_template", ctx.get("ep_dir_template", "{片名} {集数}集 {日期} {版本}")),
                 keep_in_place=bool(params.get("keep_in_place", ctx.get("keep_in_place", False))),
                 group_master=bool(params.get("group_master", ctx.get("group_master", True))),
                 rename_subtracks=bool(params.get("rename_subtracks", ctx.get("rename_subtracks", True))))

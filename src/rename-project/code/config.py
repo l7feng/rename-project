@@ -137,7 +137,10 @@ DEFAULTS = {
     "rename_files": False,
     "group_master": True,
     "rename_subtracks": True,
-    "ep_dir_template": "{集数}",
+    # 2026-12-01：分组文件夹与 Master 同名（参照 D:\共享文件夹\交付）。
+    # 旧出厂值是 "{集数}"，只出 `24` 这类纯数字文件夹；现跟随文件名格式去掉
+    # {轨道信息} 段。留空/写「跟随文件名格式」= 自动跟随文件名格式（见 core_rules）。
+    "ep_dir_template": "{片名} {集数}集 {日期} {版本}",
     # ⚠️ 仅作 v1.1.0 → v1.2.0 的迁移源：旧「命名清单」会被折成目标表
     #    （core.migrate_enabled_types），新配置不再写这个键。
     "enabled_types": [],

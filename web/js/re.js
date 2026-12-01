@@ -947,7 +947,7 @@ async function loadAll() {
       $("runRenameFiles").checked = r.cfg.rename_files === true;
       $("runGroupMaster").checked = r.cfg.group_master !== false;
       $("runRenameSubtracks").checked = r.cfg.rename_subtracks !== false;
-      $("runDirFormat").value = r.cfg.ep_dir_template || "{集数}";
+      $("runDirFormat").value = r.cfg.ep_dir_template || "{片名} {集数}集 {日期} {版本}";
     }
     const f = await callApi("ft_form");
     if (f.ok) fillFt(f.form, f);

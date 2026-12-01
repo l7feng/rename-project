@@ -99,9 +99,10 @@
         </details>
         <label class="check"><input type="checkbox" id="runRenameDirs" checked><span>分组文件夹改名</span></label>
         <details id="runGroupDetails" class="setting-fold"><summary>分组文件夹格式<span class="fold-value" id="runGroupSummary" data-i18n-data></span></summary>
-        <div class="field"><label for="runDirFormat">分组文件夹格式</label><input type="text" id="runDirFormat" value="{集数}"></div>
+        <div class="field"><label for="runDirFormat">分组文件夹格式</label><input type="text" id="runDirFormat" value="{片名} {集数}集 {日期} {版本}"></div>
         <div class="format-fields" data-insert="runDirFormat" data-fields="片名,集数,日期,版本,用户"></div>
-        <div class="inner">实时样例：<code id="runDirSample">24</code></div>
+        <div class="inner">实时样例：<code id="runDirSample">片名 24集 1015 V01</code></div>
+        <div class="note">分组文件夹与 Master 同名：BUS / STEM 等分类不再拼进文件夹名，也不再另建分类子目录。</div>
         </details>
         <label class="check"><input type="checkbox" id="runGroupMaster" checked><span>Master（MIX）参与打包分组</span></label>
         <div class="note">取消后 Master 留在原目录；是否改名仍由“文件改名”控制。</div>
