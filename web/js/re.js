@@ -198,17 +198,19 @@ async function pickFile(title, kinds) {
 }
 
 /* ══════════ 页 1：字段与模板 ══════════ */
+/* 2026-12-01：「项目信息（可选）」面板撤掉，字段值仍由配置里的 fields 提供；
+   界面节点不存在时一律返回空串，不再抛错。 */
+const FIELD_IDS = [["fProject", "片名"], ["fDate", "日期"], ["fVer", "版本"], ["fUser", "用户"]];
+function fv(id) { const n = $(id); return n ? n.value.trim() : ""; }
 function fieldsFromUi() {
-  return { "片名": $("fProject").value.trim(), "日期": $("fDate").value.trim(),
-           "版本": $("fVer").value.trim(), "用户": $("fUser").value.trim() };
+  /* 面板已撤：节点全不在时沿用配置里的 fields，别把用户存过的值覆盖成空 */
+  if (!FIELD_IDS.some(([id]) => $(id))) return Object.assign({}, (state.cfg && state.cfg.fields) || {});
+  return { "片名": fv("fProject"), "日期": fv("fDate"), "版本": fv("fVer"), "用户": fv("fUser") };
 }
 function fillRule(cfg) {
   $("tplGlobal").value = (cfg && cfg.template) || "";
   const f = (cfg && cfg.fields) || {};
-  $("fProject").value = f["片名"] || "";
-  $("fDate").value = f["日期"] || "";
-  $("fVer").value = f["版本"] || "";
-  $("fUser").value = f["用户"] || "";
+  FIELD_IDS.forEach(([id, key]) => { const n = $(id); if (n) n.value = f[key] || ""; });
   renderTplTbl();
   updateSample();
 }
@@ -960,9 +962,10 @@ async function init() {
   if (inited && (!HAS_BRIDGE() || state.bridgeLoaded)) return;
   inited = true;
   bindTabs();
-  /* 页1 */
+  /* 页1（项目信息面板已撤，节点不存在时跳过） */
   ["tplGlobal", "fProject", "fDate", "fVer", "fUser"].forEach((id) => {
-    $(id).addEventListener("input", updateSample);
+    const n = $(id);
+    if (n) n.addEventListener("input", updateSample);
   });
   $("btnRuleSave").onclick = saveRule;
   if ($("btnTplAdd")) $("btnTplAdd").onclick = () => {
@@ -1119,7 +1122,7 @@ function initNamingFormats() {
     group.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{const input=$(group.dataset.insert);input.focus();input.setRangeText('{'+btn.dataset.field+'}',input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input',{bubbles:true}));});
   });
   document.querySelectorAll('[data-ep-format]').forEach(btn=>btn.onclick=()=>{$('ftEpFormat').value=btn.dataset.epFormat;$('ftEpFormat').dispatchEvent(new Event('input',{bubbles:true}));});
-  ["runExts","runRecursive","runMtime","ftTplRoot","ftPtx","ftName","ftLevel","ftDate","ftUser","ftEps","ftEpPadding","ftEpFormat","ftProjectFormat","runDirFormat","runRenameDirs","runRenameFiles","tplGlobal","fProject","fDate","fVer","fUser"].forEach(id=>$(id).addEventListener('input',scheduleSamples));
+  ["runExts","runRecursive","runMtime","ftTplRoot","ftPtx","ftName","ftLevel","ftDate","ftUser","ftEps","ftEpPadding","ftEpFormat","ftProjectFormat","runDirFormat","runRenameDirs","runRenameFiles","tplGlobal","fProject","fDate","fVer","fUser"].forEach(id=>{const n=$(id);if(n)n.addEventListener('input',scheduleSamples);});
   ['ftEpPadding','ftPtx'].forEach(id=>$(id).addEventListener('change',scheduleSamples));
   /* 文件名格式编辑器已内嵌在本页折叠里：勾上「文件改名」自动展开，别让设置藏在关着的抽屉里 */
   const rrf=$("runRenameFiles"), rfd=$("runFileDetails");

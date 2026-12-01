@@ -335,6 +335,9 @@ body.ui-a .ui-gidx{display:none!important}
 /* 模式分段：搬进左栏顶部，切模式直接决定这一栏露出什么 */
 body.ui-a .ui-modeseg{display:flex;gap:4px;padding:3px;background:var(--input);border:1px solid var(--border);border-radius:999px;flex:none}
 body.ui-a .ui-modeseg .btn{flex:1;justify-content:center;min-height:30px;padding:5px 8px;font-size:12px;border-radius:999px;white-space:nowrap}
+/* 2026-12-01：模式按钮不再兼作执行，选中态只用底色标出，不再抢「执行」的主按钮位 */
+body.ui-a .ui-modeseg .btn.on{background:var(--sel);border-color:var(--border);color:var(--fg);font-weight:600;box-shadow:inset 0 1px 0 #ffffff0f}
+body.ui-a .ui-modeseg .btn.on:hover{background:var(--sel);color:var(--fg)}
 body.ui-a .ui-modehint{font-size:11px!important;line-height:1.5;color:var(--faint)!important;margin:-4px 2px 0!important}
 
 /* 开关设置卡：卡头是开关与状态，卡内是它控制的格式；关闭时整卡降权 */
@@ -1098,4 +1101,13 @@ body.ui-a #page-run .cols>.card:first-child #runFileDetails>summary{
   font-size:10.5px!important;font-weight:500!important;color:var(--dim)!important;letter-spacing:.4px!important}
 body.ui-a #page-run .cols>.card:first-child #runFileDetails>summary .fold-value{
   font-size:10.5px!important;color:var(--faint)!important;font-weight:400!important}
+/* 2026-12-01：文件名格式块与分组文件夹格式同款——右上角 ＋ 插字段，字段条不再常显。
+   ＋ 挂在已有的 summary 上（保留「折叠时也能看见当前格式」），挤右侧不换行。 */
+body.ui-a #page-run .cols>.card:first-child #runFileDetails.nf-insum>summary{
+  display:flex!important;align-items:center!important;gap:6px!important;margin:0 0 6px!important}
+body.ui-a #page-run .cols>.card:first-child #runFileDetails.nf-insum>summary .fold-value{
+  min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.ui-a #page-run .cols>.card:first-child #runFileDetails.nf-insum>summary .nf-add{
+  opacity:.55!important;margin-left:auto!important;flex:none}
+body.ui-a #page-run .cols>.card:first-child #runFileDetails.nf-insum>summary .nf-add:hover{opacity:1!important}
 
