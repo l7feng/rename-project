@@ -115,16 +115,19 @@
     bar.dataset.uiDone = "1";
     bar.classList.add("ui-actionbar");
 
+    /* 步骤条本身就是操作区：三步各是一个按钮，点第几步就做第几步的事。
+       原来另起「生成计划 / 执行」两颗按钮，和步骤条重复，2026-12-01 按用户要求撤掉。 */
     const steps = el("div", "ui-steps",
-      '<span class="ui-step" data-s="1"><i>1</i>选择目录</span><span class="ui-arrow">→</span>' +
-      '<span class="ui-step" data-s="2"><i>2</i>生成计划</span><span class="ui-arrow">→</span>' +
-      '<span class="ui-step" data-s="3"><i>3</i>执行</span>');
+      '<button type="button" class="ui-step" data-s="1" id="uiStep1"><i>1</i><span class="ui-step-lb">选择目录</span></button>' +
+      '<span class="ui-arrow">→</span>' +
+      '<button type="button" class="ui-step" data-s="2" id="uiPlan"><i>2</i><span class="ui-step-lb">生成计划</span></button>' +
+      '<span class="ui-arrow">→</span>' +
+      '<button type="button" class="ui-step" data-s="3" id="uiExec" disabled><i>3</i><span class="ui-step-lb">执行</span></button>');
     bar.insertBefore(steps, bar.firstChild);
 
     const acts = bar.querySelector(".action-buttons");
     if (!acts) return;
-    /* 三个模式按钮只负责「选模式 + 出计划」，不再兼作执行；
-       2026-12-01：执行统一成一个主按钮「执行」，避免一键两义、也避免主按钮被模式按钮抢走。 */
+    /* 三个模式按钮只负责「选模式 + 出计划」，不再兼作执行。 */
     const cancel = $("btnCancelPlan");
     const btnAll = el("button", "btn ghost ui-mode-btn", "完整打包");
     btnAll.type = "button"; btnAll.id = "uiModeAll";
@@ -139,12 +142,19 @@
     acts.insertBefore(btnRename, cancel || null);
     acts.insertBefore(btnMaster, cancel || null);
 
-    /* 生成计划：显式一个按钮，按当前模式扫描；模式按钮不再代劳。 */
-    const planBtn = el("button", "btn ghost", "生成计划");
-    planBtn.type = "button";
-    planBtn.id = "uiPlan";
-    planBtn.title = "按当前模式扫描目录，生成改名计划";
-    planBtn.onclick = () => {
+    /* ① 选择目录：把光标送进目标目录输入框，不弹系统对话框（浏览… 仍在原处）。 */
+    const stepPick = $("uiStep1");
+    if (stepPick) stepPick.onclick = () => {
+      const input = $("runRoot");
+      if (!input) return;
+      input.focus();
+      if (input.select) input.select();
+      if (input.scrollIntoView) input.scrollIntoView({ block: "center" });
+    };
+
+    /* ② 生成计划：按当前模式扫描目录。 */
+    const planBtn = $("uiPlan");
+    if (planBtn) planBtn.onclick = () => {
       const S = (typeof state === "undefined") ? null : state;
       const mode = (S && S.planMode) || "all";
       const radio = $(mode === "master-only" ? "planModeMaster"
@@ -152,18 +162,13 @@
       if (radio) radio.checked = true;
       if (typeof doPlan === "function") doPlan(mode);
     };
-    if (cancel) acts.insertBefore(planBtn, cancel); else acts.appendChild(planBtn);
 
-    /* 唯一主操作：执行。计划就绪才可点，点下去只做一件事——应用计划。 */
-    const exec = el("button", "btn primary", "执行");
-    exec.type = "button";
-    exec.id = "uiExec";
-    exec.disabled = true;
-    exec.onclick = () => {
+    /* ③ 执行：计划就绪才可点，点下去只做一件事——应用计划。 */
+    const exec = $("uiExec");
+    if (exec) exec.onclick = () => {
       const apply = $("btnApply");
       if (apply && !apply.disabled) apply.click();
     };
-    if (cancel) acts.insertBefore(exec, cancel); else acts.appendChild(exec);
 
     /* 原控件保留在 DOM 中，仅视觉隐藏：radio 供 syncPlanControls 读写，
        btnApply 是真正的执行入口，这里只负责按到位。 */
@@ -1220,12 +1225,13 @@
     /* 生成计划：扫描中/执行中不可点。 */
     const planBtn = $("uiPlan");
     if (planBtn) planBtn.disabled = locked || !(($("runRoot") && $("runRoot").value.trim()));
-    /* 执行：唯一主按钮，只在计划就绪且有可改名项时可用。 */
+    /* 执行（步骤 ③ 本身就是按钮）：计划就绪且有可改名项时才可用。 */
     const exec = $("uiExec");
     if (exec) {
       const canRun = ready && n > 0 && !locked;
       exec.disabled = !canRun;
-      exec.textContent = ready && n > 0 ? "执行 · " + n + " 项" : "执行";
+      const lb = exec.querySelector(".ui-step-lb");
+      if (lb) lb.textContent = ready && n > 0 ? "执行 · " + n + " 项" : "执行";
     }
     const pill = document.querySelector("#page-run .ui-state");
     if (pill) pill.classList.toggle("ok", ready);

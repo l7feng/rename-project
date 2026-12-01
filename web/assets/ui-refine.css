@@ -1111,3 +1111,13 @@ body.ui-a #page-run .cols>.card:first-child #runFileDetails.nf-insum>summary .nf
   opacity:.55!important;margin-left:auto!important;flex:none}
 body.ui-a #page-run .cols>.card:first-child #runFileDetails.nf-insum>summary .nf-add:hover{opacity:1!important}
 
+
+/* 2026-12-01：步骤条三步本身就是按钮（选择目录 / 生成计划 / 执行）；
+   计划就绪后第 ③ 步填强调色，一眼看到「该点哪里」。 */
+body.ui-refine button.ui-step{font:inherit;color:inherit;cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s}
+body.ui-refine button.ui-step:hover:not(:disabled){color:var(--fg);border-color:var(--dim)}
+body.ui-refine button.ui-step:disabled{opacity:.55;cursor:not-allowed}
+body.ui-a .action-toolbar #uiExec:not(:disabled){
+  background:var(--accent)!important;border-color:var(--accent)!important;color:var(--btn-primary-fg)!important;font-weight:600}
+body.ui-a .action-toolbar #uiExec:not(:disabled) i{background:var(--btn-primary-fg);color:var(--accent)}

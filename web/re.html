@@ -104,10 +104,10 @@
         <div class="inner">实时样例：<code id="runDirSample">片名 24集 1015 V01</code></div>
         <div class="note">分组文件夹与 Master 同名：BUS / STEM 等分类不再拼进文件夹名，也不再另建分类子目录。</div>
         </details>
-        <label class="check"><input type="checkbox" id="runGroupMaster" checked><span>Master（MIX）参与打包分组</span></label>
-        <div class="note">取消后 Master 留在原目录；是否改名仍由“文件改名”控制。</div>
-        <label class="check"><input type="checkbox" id="runRenameSubtracks" checked><span>BUS 和分轨也改名</span></label>
-        <div class="note">关闭后仅 Master 改名；BUS 和分轨保留文件名，仍按分组设置归位。版本优先读取同集 Master，缺失时使用 V01。</div>
+        <label class="check"><input type="checkbox" id="runGroupMaster" checked><span title="取消勾选：Master 留在原目录，是否改名仍由「文件改名」决定">Master（MIX）一并归位</span></label>
+        <div class="note">取消后 Master 留在原目录，是否改名由「文件改名」决定。</div>
+        <label class="check"><input type="checkbox" id="runRenameSubtracks" checked><span title="取消勾选：只改 Master 的名字，BUS 与分轨保留原名但仍按分组归位；版本取同集 Master，缺失时用 V01">BUS 与分轨一并改名</span></label>
+        <div class="note">取消后仅 Master 改名；BUS 与分轨保留原名，但仍按分组归位。版本取同集 Master，缺失时用 V01。</div>
         <label class="check"><input type="checkbox" id="runRenameFiles"><span><svg class="ck-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h1.5M8 8v8M12 5v14M16 9v6M20.5 11v2"/></svg>文件改名</span></label>
         <details id="runFileDetails" class="setting-fold"><summary>文件名格式<span class="fold-value" id="runFileModeSummary" data-i18n-data></span></summary>
           <div class="field"><label for="tplGlobal">文件名格式</label><input type="text" id="tplGlobal"></div>
