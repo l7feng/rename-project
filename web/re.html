@@ -97,7 +97,7 @@
         <label class="check"><input type="checkbox" id="runRecursive" checked><span>含子目录</span></label>
         <label class="check"><input type="checkbox" id="runMtime" checked><span>日期用文件修改时间兜底（源名/目录都没有日期时）</span></label>
         </details>
-        <label class="check"><input type="checkbox" id="runRenameDirs" checked><span>分组文件夹改名</span></label>
+        <label class="check"><input type="checkbox" id="runRenameDirs" checked><span><svg class="ck-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2-3h9v16H3z"/></svg>分组文件夹改名</span></label>
         <details id="runGroupDetails" class="setting-fold"><summary>分组文件夹格式<span class="fold-value" id="runGroupSummary" data-i18n-data></span></summary>
         <div class="field"><label for="runDirFormat">分组文件夹格式</label><input type="text" id="runDirFormat" value="{片名} {集数}集 {日期} {版本}"></div>
         <div class="format-fields" data-insert="runDirFormat" data-fields="片名,集数,日期,版本,用户"></div>
@@ -108,7 +108,7 @@
         <div class="note">取消后 Master 留在原目录；是否改名仍由“文件改名”控制。</div>
         <label class="check"><input type="checkbox" id="runRenameSubtracks" checked><span>BUS 和分轨也改名</span></label>
         <div class="note">关闭后仅 Master 改名；BUS 和分轨保留文件名，仍按分组设置归位。版本优先读取同集 Master，缺失时使用 V01。</div>
-        <label class="check"><input type="checkbox" id="runRenameFiles"><span>文件改名</span></label>
+        <label class="check"><input type="checkbox" id="runRenameFiles"><span><svg class="ck-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h1.5M8 8v8M12 5v14M16 9v6M20.5 11v2"/></svg>文件改名</span></label>
         <details id="runFileDetails" class="setting-fold"><summary>文件名格式<span class="fold-value" id="runFileModeSummary" data-i18n-data></span></summary>
           <div class="field"><label for="tplGlobal">文件名格式</label><input type="text" id="tplGlobal"></div>
           <div class="format-fields" data-insert="tplGlobal" data-fields="片名,集数,日期,版本,用户,轨道信息,原始名"></div>

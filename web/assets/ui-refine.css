@@ -640,6 +640,15 @@ body.ui-a #page-folder .cols>.card:first-child label.check.ui-swrow>input{
 body.ui-a .ui-swcard>label.check.ui-swrow>span{font-size:12px!important;color:var(--fg)!important}
 body.ui-a .ui-sws{gap:2px}
 
+/* 改名开关前的识别图标（2026-12-01）：文件夹 / 音频波形两种形状，一眼分清改的是谁 */
+body.ui-a label.check>span>svg.ck-ico,
+body.ui-refine label.check>span>svg.ck-ico{
+  width:15px;height:15px;margin-right:7px;vertical-align:-2.5px;
+  fill:none;stroke:var(--faint);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;
+  flex:none;transition:stroke .15s}
+body.ui-a label.check:has(>input:checked)>span>svg.ck-ico,
+body.ui-refine label.check:has(>input:checked)>span>svg.ck-ico{stroke:var(--fg)}
+
 /* 结果行里搬过来的 code / 小按钮 */
 body.ui-a .nf-res>.nf-code,
 body.ui-a .nf-res b>code{
