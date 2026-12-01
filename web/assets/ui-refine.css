@@ -1121,3 +1121,8 @@ body.ui-refine button.ui-step:disabled{opacity:.55;cursor:not-allowed}
 body.ui-a .action-toolbar #uiExec:not(:disabled){
   background:var(--accent)!important;border-color:var(--accent)!important;color:var(--btn-primary-fg)!important;font-weight:600}
 body.ui-a .action-toolbar #uiExec:not(:disabled) i{background:var(--btn-primary-fg);color:var(--accent)}
+
+/* 2026-12-01：取消折叠——这一页没有「收起来」这回事，标题只当标题用 */
+body.ui-a #page-run .ui-nofold>summary{cursor:default}
+body.ui-a #page-run .ui-nofold>summary::before,
+body.ui-a #page-run .ui-nofold>summary::-webkit-details-marker{display:none!important}

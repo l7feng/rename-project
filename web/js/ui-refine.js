@@ -297,6 +297,9 @@
       seg.appendChild(modeAll); seg.appendChild(modeRename); seg.appendChild(modeMaster);
     }
 
+    /* 这一页不留折叠：扫描选项、格式块、两个分组全部摊开 */
+    unfoldAll(card);
+
     /* 联动：勾选「分组文件夹改名」时模式默认切回完整打包 */
     const dirsBox = $("runRenameDirs");
     if (dirsBox) dirsBox.addEventListener("change", () => {
@@ -480,7 +483,19 @@
     });
   }
 
-  /* 2026-12-01：批量页「项目信息（可选）」整块撤掉（用户反馈没用），
+  /* 2026-12-01：取消折叠——这一页的 details 全部展开并锁死，
+     点标题不再收起。设置全摆在明面上，少一层「先点开」的动作。 */
+  function unfoldAll(root) {
+    if (!root) return;
+    root.querySelectorAll("details").forEach((d) => {
+      d.open = true;
+      d.classList.add("ui-nofold");
+      const s = d.querySelector("summary");
+      if (s) s.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
+    });
+  }
+
+  /* 2026-12-01：批量页「项目信息（可选）」整块已撤掉（用户反馈没用），
      字段值仍由 config.json 的 fields 提供，这里不再有对应 UI。 */
 
   /* 字段按钮那排「片名 / 集数 / 日期…」也按行规收进 ＋ 菜单：

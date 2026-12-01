@@ -243,17 +243,36 @@ function updateSample() {
   });
   $("tplSample").textContent = s + ".wav";
 }
-async function saveRule() {
+/* 2026-12-01：撤掉「保存为默认」，规则改成改一下就自动存（防抖 600ms，成功不刷日志）。
+   quiet=true 时只报错，不报成功——自动保存不该把运行日志塞满。 */
+async function saveRule(opts) {
+  const quiet = !!(opts && opts.quiet);
   if (!state.cfg) state.cfg = {};
   state.cfg.template = $("tplGlobal").value.trim();
   state.cfg.fields = fieldsFromUi();
-  if (!api()) { log("演示态：保存需在壳内运行", "info"); return; }
+  if (!api()) { if (!quiet) log("演示态：保存需在壳内运行", "info"); return; }
   const r = await callApi("save_config_patch", {
     template: state.cfg.template, fields: state.cfg.fields,
     templates: state.cfg.templates || [], rename_subtracks: $("runRenameSubtracks").checked, group_master: $("runGroupMaster").checked, rename_files: $("runRenameFiles").checked,
     rename_ep_dirs: $("runRenameDirs").checked, ep_dir_template: $("runDirFormat").value.trim(),
     foldertree: {...(state.cfg.foldertree || {}), episode_template: $("ftEpFormat").value.trim(), episode_padding: +$("ftEpPadding").value, project_template: $("ftProjectFormat").value.trim()} });
-  log(r.ok ? "✓ " + r.message : "✗ " + r.message, r.ok ? "ok" : "err");
+  if (!r.ok) log("✗ " + r.message, "err");
+  else if (!quiet) log("✓ " + r.message, "ok");
+}
+/* 自动保存：这些控件一改就排一次保存，连点时只留最后一次 */
+let autoSaveTimer = 0;
+function scheduleAutoSave() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(() => { autoSaveTimer = 0; saveRule({ quiet: true }); }, 600);
+}
+function bindAutoSave() {
+  ["tplGlobal", "runDirFormat", "runExts", "runRecursive", "runMtime",
+   "runRenameDirs", "runGroupMaster", "runRenameSubtracks", "runRenameFiles"].forEach((id) => {
+    const n = $(id);
+    if (!n) return;
+    n.addEventListener("input", scheduleAutoSave);
+    n.addEventListener("change", scheduleAutoSave);
+  });
 }
 
 /* ══════════ 页 2：目标表 ══════════ */
@@ -967,7 +986,8 @@ async function init() {
     const n = $(id);
     if (n) n.addEventListener("input", updateSample);
   });
-  $("btnRuleSave").onclick = saveRule;
+  if ($("btnRuleSave")) $("btnRuleSave").onclick = () => saveRule();
+  bindAutoSave();
   if ($("btnTplAdd")) $("btnTplAdd").onclick = () => {
     const name = $("tplNewName").value.trim(), tpl = $("tplNewBody").value.trim();
     if (!name || !tpl) { log("模板名与内容都要填", "err"); return; }
