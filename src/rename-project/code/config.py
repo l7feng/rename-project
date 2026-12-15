@@ -2,16 +2,20 @@
 """rename-project 配置与路径（单一来源，避免两处各猜 frozen）
 
 ⚠️ frozen 模式下代码在 _internal\\ 里（只读、可能被清理），
-   配置/日志/回溯日志绝不能写代码目录 —— 一律落 exe 旁（APP_DIR）。
+   配置/日志/回溯日志绝不能写代码目录。
+v4.3.15（2026-12-15）：运行数据统一到 D:\\Apps\\renameproject\\data（PT_APP_DIR 可覆盖），
+   不再写 exe 旁；旧版 exe 旁的 config.json / config.local.json 首次启动自动接管（只复制）。
 """
 import json
 import logging
 import os
+import shutil
 import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 APP_NAME = "rename-project"
+DEFAULT_APP_DIR = r"D:\Apps\renameproject\data"
 # 四工具统一口径：版本号 X.Y.Z（不带 v 前缀），显示时补 v（见 title()）。
 # v1.5.0（2026-09-24）：R1 执行前审计 json（rename_audit_*.json）+ 按审计跨会话回滚
 #   + R3 规则集导出/导入。
@@ -21,10 +25,34 @@ APP_VERSION = "3.14.0"
 
 
 def app_dir():
-    """可写目录：frozen 取 exe 旁，源码模式取项目根。"""
+    """可写目录：PT_APP_DIR 环境变量 > frozen 取运行数据目录 D:\\Apps\\renameproject\\data
+    > 源码模式取项目根（开发/测试不改写正式数据目录）。"""
+    env = os.environ.get("PT_APP_DIR")
+    if env:
+        return env
     if getattr(sys, "frozen", False):
-        return os.path.dirname(os.path.abspath(sys.executable))
+        return DEFAULT_APP_DIR
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _adopt_legacy_configs():
+    """一次性接管旧版 exe 旁的 config.json / config.local.json（只复制、不覆盖）。"""
+    if not getattr(sys, "frozen", False):
+        return
+    exe_dir = Path(sys.executable).parent
+    data_dir = Path(app_dir())
+    if exe_dir.resolve() == data_dir.resolve():
+        return
+    for name in ("config.json", "config.local.json"):
+        dst = data_dir / name
+        src = exe_dir / name
+        if dst.exists() or not src.is_file():
+            continue
+        try:
+            data_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        except OSError:
+            pass
 
 
 def asset_dir():
@@ -91,7 +119,7 @@ def _pop_machine_keys(cfg):
 
 
 def _split_machine_config(cfg):
-    """两态迁移（同 pt-tools/剪映 实现，裁决 13-1）：cfg 就地洗净机器键。
+    """两态迁移（同 旧版工具箱/剪映 实现，裁决 13-1）：cfg 就地洗净机器键。
 
     态① local 不存在（首次升级）→ 机器键迁入新建 local、主文件洗净写回；
     态② local 已存在 → 主文件里的机器键视为他机同步污染，忽略并洗净主文件
@@ -172,6 +200,7 @@ DEFAULTS = {
 
 
 def load_config():
+    _adopt_legacy_configs()
     cfg = _read_json_file(CONFIG_PATH)
     if cfg is None:
         cfg = {}

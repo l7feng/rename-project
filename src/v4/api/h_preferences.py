@@ -1,9 +1,9 @@
 """H版独立本机记忆：原子写入，路径/窗口不写入T版或共享配置。
 
 v4.3.9（2026-11-17）：冻结包的记忆目录从「exe 所在目录」改为「%LOCALAPPDATA%\\RenameProject」。
-原因：exe 目录是发行包，换版本/换包时整目录被替换或归档，用户参数（模板路径、命名结构、窗口位置）
-会随之消失，每次更新都得重新填一遍。记忆本来就叫 .local（本机专属），挪到用户目录才不会跟包走。
-旧包目录里的记忆文件在首次启动时自动搬过来（只复制，不删除）。
+v4.3.15（2026-12-15）：统一到运行数据目录 `D:\\Apps\\renameproject\\data`（PT_H_PREFS_ROOT 可覆盖），
+不再使用 Syncthing 共享目录。旧位置（exe 旁、%LOCALAPPDATA%\\RenameProject、
+D:\\Ai-Files\\.config\\RenameProject）里的记忆文件在首次启动时自动接管（只复制，不删除）。
 """
 from __future__ import annotations
 import json
@@ -16,16 +16,15 @@ from pathlib import Path
 THEMES=('dark','claude','warm','ocean')
 
 PREFS_DIR_NAME='RenameProject'
+DEFAULT_PREFS_ROOT=Path(r'D:\Apps\renameproject\data')
+LEGACY_SHARED_ROOT=Path(r'D:\Ai-Files\.config\RenameProject')
 
 def _prefs_root():
-    """记忆目录：显式环境变量 > 用户本机目录（冻结）> 仓库构建目录（源码运行）。"""
+    """记忆目录：显式环境变量 > 统一运行数据目录 D:\\Apps\\renameproject\\data。"""
     env=os.environ.get('PT_H_PREFS_ROOT')
     if env:
         return Path(env)
-    if getattr(sys,'frozen',False):
-        base=os.environ.get('LOCALAPPDATA') or str(Path.home()/'AppData'/'Local')
-        return Path(base)/PREFS_DIR_NAME
-    return Path(__file__).resolve().parents[3]/'build'/'local-preferences'
+    return DEFAULT_PREFS_ROOT
 
 class Preferences:
     def __init__(self, tool):
@@ -36,16 +35,19 @@ class Preferences:
         self._adopt_legacy(tool)
 
     def _adopt_legacy(self,tool):
-        """首发迁移：旧版把记忆写在 exe 旁（更早的版本迁过一次到 %LOCALAPPDATA%），
-        这里依次把它们搬到当前目录（已存在则不覆盖）。"""
-        if not getattr(sys,'frozen',False) or self.path.exists():
+        """一次性接管旧记忆（只复制、不删除）：旧共享目录 D:\\Ai-Files\\.config\\RenameProject、
+        旧版 exe 旁、旧版 %LOCALAPPDATA%\\RenameProject；当前目录已有记忆则不覆盖。"""
+        if self.path.exists():
             return
-        exe_dir=Path(sys.executable).parent
-        local_dir=Path(os.environ.get('LOCALAPPDATA') or str(Path.home()/'AppData'/'Local'))/PREFS_DIR_NAME
+        bases=[]
+        if getattr(sys,'frozen',False):
+            bases.append(Path(sys.executable).parent)
+        bases.append(Path(os.environ.get('LOCALAPPDATA') or str(Path.home()/'AppData'/'Local'))/PREFS_DIR_NAME)
+        bases.append(LEGACY_SHARED_ROOT)
         names=[tool+'.preferences.local.json', tool+'.h-preferences.local.json']
         if tool=='re':
             names.append('re.h-preferences.local.json')
-        for base in (exe_dir, local_dir):
+        for base in bases:
             if base==self.path.parent:
                 continue
             for name in names:
@@ -127,7 +129,7 @@ class HPreferencesMixin:
         if language not in ('zh-CN','en'):return {'ok':False,'message':'Invalid language'}
         import webview
         from shell.app_version import tool_version
-        names={'pt':('Pro Tools 工具箱','Pro Tools Toolkit'),'jy':('JY Tools','JY Tools'),'re':('Rename Project','Rename Project')}
+        names={'jy':('JY Tools','JY Tools'),'re':('Rename Project','Rename Project')}
         if webview.windows:
             webview.windows[0].set_title(names[self._h_tool][language=='en']+(' v' if self._h_tool=='re' else ' H v')+tool_version(self._h_tool))
         return {'ok':True}

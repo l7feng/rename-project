@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """v4 阶段 C · JY Tools壳入口：pywebview(WebView2) 优先；Edge --app 回退。
 
-与 shell/desktop_app.py（pt-tools 壳）同构，差异：
+与 shell/re_desktop.py 同构，差异：
 - js_api 桥 = api.jy_api.JyApi（同进程函数直调剪映核心）；
 - 页面 = /jy.html（三页签：导入 / 导出 / 人声分离）；
-- 端口 = 26790（pt 壳 26789 占用 +1 自愈同样生效）。
+- 端口 = 26790（占用时自动 +1 自愈）。
 
 用法：
   python shell/jy_desktop.py                 # pywebview 壳（默认）
@@ -90,7 +90,7 @@ def main() -> None:
     if shell == "auto":
         try:
             import webview
-            # 防同名假模块（必须验 API 存在，同 desktop_app.py 教训）
+            # 防同名假模块（必须验 API 存在，历史教训）
             assert hasattr(webview, "create_window") and hasattr(webview, "start")
             shell = "pywebview"
         except Exception:

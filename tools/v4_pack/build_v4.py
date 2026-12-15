@@ -37,29 +37,19 @@ EXCLUDE_PATTERNS = ("*.bak*", "*.pyc", "*.pyo", "*.tmp", "*.orig", "*.rej", "*~"
 WEB_MANIFEST_NAME = "build-manifest.json"
 
 TOOLS = {
-    "pt": {
-        "entry": "shell.desktop_app",
-        "name": "pt-tools-v4",
-        "zh": "Pro Tools工具箱-H版",
-        "folder": "01-ProTools工具箱/pt-tools-H",
-        "hidden": ["api.pt_api", "shell.httpd", "ptools.core.settings", "ptools.core.config",
-                   "ptools.core.i18n", "ptools.core.naming", "ptools.core.scanner"],
-    },
     "jy": {
         "entry": "shell.jy_desktop",
         "name": "jy-tools-v4",
         "zh": "JY Tools-H",
         "folder": "02-JY Tools/jy-tools-H",
-        # ptools.core.config 为模块级依赖（界面偏好复用 pt C2 层），
-        # 2026-09-30 真启动冒烟实锤：缺 --paths src/pt-tools 会运行时 ModuleNotFoundError
-        "hidden": ["api.jy_api", "shell.httpd", "ptools.core.config"],
+        "hidden": ["api.jy_api", "shell.httpd"],
     },
     "re": {
         "entry": "shell.re_desktop",
         "name": "rename-project-v4",
         "zh": "Rename Project",
         "folder": "03-Rename Project（统一命名归位）/rename-project",
-        "hidden": ["api.re_api", "shell.httpd", "ptools.core.config"],
+        "hidden": ["api.re_api", "shell.httpd"],
     },
 }
 
@@ -209,8 +199,7 @@ def build_one(key: str, out_root: Path, py: str, date: str) -> int:
     cmd += ['--icon', str(WEB / 'assets' / 'icons' / key / 'app.ico')]
     for h in cfg["hidden"]:
         cmd += ["--hidden-import", h]
-    # 工具核心源码（同进程直调，非 pip 包）；ptools 家族级依赖三个工具都带上
-    cmd += ["--paths", str(REPO / "src" / "pt-tools")]
+    # 工具核心源码（同进程直调，非 pip 包）
     if key == "jy":
         cmd += ["--paths", str(REPO / "src" / "jy-tools" / "code")]
     if key == "re":
@@ -258,8 +247,8 @@ def build_one(key: str, out_root: Path, py: str, date: str) -> int:
     finish_distribution(final, REPO, key)
     stage_core_sources(final, key)
 
-    required = ("re.html" if key == "re" else ("index.html" if key == "pt" else "jy.html"),
-                "assets/ui-refine.css", "js/ui-refine.js", "js/re.js" if key == "re" else "js/app.js")
+    required = ("re.html" if key == "re" else "jy.html",
+                "assets/ui-refine.css", "js/ui-refine.js", "js/re.js" if key == "re" else "js/jy.js")
     problems = verify_web(final, WEB, required)
     if problems:
         print("[v4-pack] FAIL %s: 产物与 web 源不一致（%d 项）" % (key, len(problems)))

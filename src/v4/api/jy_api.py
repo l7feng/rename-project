@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """v4 阶段 C · JY Tools的 js_api 桥：HTML 前端 ↔ Python 核心（三页签）。
 
-与 pt_api.py 的差异（30 号方案 §阶段 C）：
-- pt-tools 复用 = 子进程 CLI；剪映复用 = **同进程函数直调**（gui.py 同款）：
+与 re_api.py 的对称设计：
+- 剪映复用 = **同进程函数直调**（gui.py 同款）：
   `import main`（main.py 是纯逻辑模块，无 tkinter 副作用，re-export 了
   load_config / videoname / pro_tools_status 全套）；
 - 长任务（导入/导出/分离）= 后台线程 + ``contextlib.redirect_stdout`` 泵；
@@ -31,13 +31,11 @@ from pathlib import Path
 V4_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # src/v4
 SRC_DIR = os.path.dirname(V4_DIR)
 JY_CODE = os.path.join(SRC_DIR, "jy-tools", "code")       # code/（main.py 同层）
-PT_ROOT = os.path.join(SRC_DIR, "pt-tools")                             # 家族级界面偏好复用 pt C2 层
 
-for _p in (JY_CODE, PT_ROOT):
+for _p in (JY_CODE,):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from ptools.core import config as ui_config   # noqa: E402  （界面偏好：theme/button_style）
 
 _JY_LOCK = threading.Lock()
 _JY = None
@@ -98,7 +96,7 @@ class JyApi(HPreferencesMixin):
         self._demucs_cmd: list | None = None
         self._export_ctx: dict | None = None   # phase1 → run_export 的上下文
 
-    # ---------- 界面偏好（家族级：与 pt-tools 共用 ptools C2 配置层） ----------
+    # ---------- 界面偏好 ----------
 
     def hello(self) -> dict:
         return {"ok": True, "app": "jy"}

@@ -29,13 +29,11 @@ import threading
 V4_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # src/v4
 SRC_DIR = os.path.dirname(V4_DIR)
 RE_CODE = os.path.join(SRC_DIR, "rename-project", "code")
-PT_ROOT = os.path.join(SRC_DIR, "pt-tools")                             # 家族级界面偏好
 
-for _p in (RE_CODE, PT_ROOT):
+for _p in (RE_CODE,):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from ptools.core import config as ui_config   # noqa: E402  （界面偏好：theme/button_style）
 
 _RE_LOCK = threading.Lock()
 _RE = None
@@ -85,7 +83,7 @@ class ReApi(HPreferencesMixin):
         self._cancel = threading.Event()   # 中止请求：长任务在检查点自行退出
         self._plan_ctx = None      # plan → apply 的计划上下文（前端持有 items 亦可）
 
-    # ---------- 界面偏好（家族级：与 pt-tools 共用 ptools C2 配置层） ----------
+    # ---------- 界面偏好 ----------
 
     def hello(self) -> dict:
         return {"ok": True, "app": "re"}
@@ -616,14 +614,32 @@ class ReApi(HPreferencesMixin):
 
         return self._run_bg(job, "✓ 工程文件夹建立完成")
 
+    def ft_autofill(self, output_root: str = "", current_date: str = "") -> dict:
+        """序号 / 立项日期自动识别（只读，不写盘）。
+
+        序号 = 输出目录里现有项目根的最大序号 + 1；日期 = 今天，格式跟着
+        现有项目根的日期位数走（MMDD / YYMMDD / YYYYMMDD）。前端在进入本页、
+        选定输出目录、建立完成后调用，省掉每次手改序号和日期。
+        """
+        r = _re()
+        out = str(output_root or "").strip()
+        if not out or not os.path.isdir(out):
+            return {"ok": False, "message": "输出目录不存在：%s" % (out or "（空）")}
+        fmt = r["ft"].guess_date_format(out, current_date)
+        return {"ok": True, "next_seq": r["ft"].detect_next_seq(out),
+                "today": r["ft"].today_stamp(fmt), "date_format": fmt,
+                "last": r["ft"].infer_fields_from_output(out)}
+
     def ft_infer(self, output_root: str) -> dict:
         """从上次项目输出目录提取字段（名称/日期/用户/下一个序号）。"""
         r = _re()
         if not output_root or not os.path.isdir(output_root):
             return {"ok": False, "message": "输出目录不存在：%s" % (output_root or "（空）")}
         fields = r["ft"].infer_fields_from_output(output_root)
+        fmt = r["ft"].guess_date_format(output_root, "")
         return {"ok": True, "fields": fields,
-                "next_seq": r["ft"].detect_next_seq(output_root)}
+                "next_seq": r["ft"].detect_next_seq(output_root),
+                "today": r["ft"].today_stamp(fmt), "date_format": fmt}
 
 
     def ft_read_project_folder(self, paths: list) -> dict:

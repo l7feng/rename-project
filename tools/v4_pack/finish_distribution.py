@@ -11,7 +11,6 @@ EXCLUDE_PATTERNS = ("*.bak*", "*.pyc", "*.pyo", "*.tmp", "*.orig", "*.rej", "*~"
 
 #: 各 App 自己的页面与脚本。
 OWN_FILES = {
-    "pt": ("index.html", "js/app.js"),
     "jy": ("jy.html", "js/jy.js"),
     "re": ("re.html", "js/re.js"),
 }
@@ -23,10 +22,10 @@ FOREIGN_ASSETS = {
            "branding/brand.png", "branding/r.png", "branding/r.svg", "icons/jy", "icons/re",
            "jy-workbench.css"),
     "jy": ("branding/p.png", "branding/p.svg", "branding/j.png", "branding/j.svg",
-           "branding/brand.png", "branding/r.png", "branding/r.svg", "icons/pt", "icons/re",
+           "branding/brand.png", "branding/r.png", "branding/r.svg", "icons/re",
            "jy-workbench.css"),
     "re": ("branding/p.png", "branding/p.svg", "branding/j.png", "branding/j.svg",
-           "branding/r.png", "branding/r.svg", "icons/pt", "icons/jy", "jy-workbench.css"),
+           "branding/r.png", "branding/r.svg", "icons/jy", "jy-workbench.css"),
 }
 
 

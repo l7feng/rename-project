@@ -69,7 +69,7 @@ function bindTabs() {
   PAGES.forEach((p) => { $("tab-" + p).onclick = () => goto(p); });
 }
 
-/* ── 风格 / 主题切换（家族级偏好，持久化与 pt-tools 共用一份配置） ── */
+/* ── 风格 / 主题切换（家族级偏好，持久化与 旧版工具箱 共用一份配置） ── */
 
 /* ── 浏览（壳原生对话框；演示态提示） ── */
 async function pickDir(inputId, title) {

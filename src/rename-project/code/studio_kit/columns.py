@@ -1,11 +1,7 @@
 # -*- coding: utf-8 -*-
-"""表格列宽按权重自适应（S11 / v3.10.0）—— 同源双副本之一。
+"""通用表格列宽自适应（studio_kit.columns）。
 
-副本规则（与 scrollable.py / theme.py 相同）：
-  ① src/pt-tools/ptools/gui/columns.py         ← 权威源
-  ② src/rename-project/code/columns.py           ← 整文件复制
-  ③ src/jy-tools/code/columns.py  ← 整文件复制
-改一必须同步二三。
+原共享视觉层的整文件副本；2026-12 抽取为独立包，两仓 code/columns.py 仅为 shim。
 
 为什么需要：Tk 的 Treeview `stretch=True` 只在容器**变宽**时把多余空间分给
 各列；容器**变窄**时列宽不收，整表超出容器 → 父容器被迫出横向滚动条。
@@ -15,7 +11,7 @@
 自身的横向滚动条兜底。
 
 用法（树建好后一行挂上，权重缺省按当前列宽比例，保留设计意图）：
-    from ptools.gui.columns import fit_tree_columns   # rename-project: import columns
+    from studio_kit.columns import fit_tree_columns
     fit_tree_columns(self.tree_plan)
 也可显式给权重 / 最小宽：
     fit_tree_columns(tree, weights={"old": 3, "new": 3, "note": 2},

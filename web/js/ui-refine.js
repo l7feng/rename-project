@@ -424,6 +424,11 @@
     if (g2body && !g2body.querySelector(".ui-fhint")) {
       g2body.appendChild(el("div", "ui-fhint", "集数支持 1-60、1,5,9-20（逗号或顿号分隔）"));
     }
+    if (g2body && !g2body.querySelector("#ftAutoHint")) {
+      const autoHint = el("div", "ui-fhint", "序号、日期自动识别：现有最大序号+1、今天；手动改过后本次不再覆盖，建立完成自动进位。");
+      autoHint.id = "ftAutoHint";
+      g2body.appendChild(autoHint);
+    }
     /* 工程文件格式并入「命名格式」：三级块里第三个格式，跟项目根、集数同一层。
        注意：g3 此时还没挂到文档里，移动后再用 getElementById 会取不到，
        所以先把引用抓在手上，并就地加 nf-block、把「跳过已存在」塞进块内。 */

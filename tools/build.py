@@ -4,13 +4,13 @@
 用法
 ----
     python tools/build.py                          # 构建全部三个工具
-    python tools/build.py pt-tools rename-project    # 只构建指定工具
+    python tools/build.py jy-tools rename-project    # 只构建指定工具
     python tools/build.py --date 20260928
     python tools/build.py --out-root D:\\somewhere\\exe
     python tools/build.py --py C:\\path\\to\\python.exe
 
 出口布局（2026-10-14 人类指定）：
-    <out-root>/01-ProTools工具箱/pt-tools-T-v<工具版本>/
+    <out-root>/02-JY Tools/jy-tools-T-v<工具版本>/
     <out-root>/02-JY Tools/jy-tools-T-v<工具版本>/
     <out-root>/03-Rename Project/rename-project-T-v<工具版本>/
 exe 与 _internal 同级；版本读各工具 APP_VERSION，日期仅用于构建记录。
@@ -53,16 +53,6 @@ REPO = Path(__file__).resolve().parent.parent
 # 每个工具：入口 / PyInstaller --name（= 出口文件夹名 ASCII 前缀）/ 额外参数 /
 #          后置动作 / 中文展示名（= exe 文件名）/ 版本定义文件
 TARGETS = [
-    {
-        "key": "pt-tools",
-        "entry": "src/pt-tools/pt_tools_gui.py",
-        "name": "pt-tools",
-        "args": ["--hidden-import", "tkinterdnd2", "--collect-data", "tkinterdnd2"],
-        "post": "pt_tools_skills",
-        "cn": "Pro Tools工具箱-T版",
-        "folder": "01-ProTools工具箱/pt-tools-T",
-        "version_file": "src/pt-tools/ptools/core/settings.py",
-    },
     {
         "key": "jy-tools",
         "entry": "src/jy-tools/code/gui.py",
@@ -151,46 +141,6 @@ def check_builder(py):
 
 
 # ── 后置动作（只对构建成功的工具做）──────────────────────────
-def post_pt_tools_skills(out_root, t):
-    """把四个技能脚本内置到 _internal/skills/<skill>/scripts/（PathResolver 的查找布局）。
-
-    来源取**仓库内** `src/pt-tools/skills/`（唯一真源）。
-    外部 `%USERPROFILE%\\Ai-Files\\Skills\\protools-skills\\` 是**技能生效区**，
-    2026-09-23 已逐文件核对 MD5，脚本与仓内完全一致 —— 因此从仓内复制不会引入旧版。
-
-    注意：venv（含 py-ptsl）**不打包** —— 体积大且属运行时环境。
-    故 exe 自带脚本、但运行仍需一个含 venv 的技能目录（见 pt-tools 的「设置 > 技能目录」）。
-    """
-    dst_root = Path(out_root) / "_internal" / "skills"
-    src_root = REPO / "src" / "pt-tools" / "skills"
-    copied = []
-    for sk in ("pt-scanner", "pt-exporter", "pt-cleaner", "pt-clips"):
-        s = src_root / sk / "scripts"
-        if not s.is_dir():
-            continue
-        d = dst_root / sk / "scripts"
-        d.mkdir(parents=True, exist_ok=True)
-        for f in sorted(s.iterdir()):
-            if f.suffix == ".py":
-                shutil.copy2(f, d / f.name)
-                copied.append("%s/%s" % (sk, f.name))
-            elif f.is_dir():
-                # v3.1.0：子目录（如 pt-clips/scripts/core/，技能自洽的 host
-                # 副本）也要带 —— 旧版只平铺 *.py，导致技能副本 import
-                # `core.host` 时 ModuleNotFoundError，「生成交付包」必挂。
-                # 2026-09-28：**必须排除 __pycache__**。源码改名脱敏后，
-                # 仓里遗留的旧 .pyc 里仍烤着改名前的字面量（打包产物字节级
-                # 复扫实测命中），cpython-313 那种更久远的缓存同理。
-                # .pyc 既不参与运行（源码在即），只会把旧内容带进 exe。
-                shutil.copytree(f, d / f.name, dirs_exist_ok=True,
-                                ignore=shutil.ignore_patterns(
-                                    "__pycache__", "*.pyc", "*.pyo"))
-    say("[post] pt-tools 内置技能脚本 %d 个 -> %s" % (len(copied), dst_root))
-    for c in copied:
-        say("       · %s" % c)
-    return len(copied) > 0
-
-
 def post_jianying_tools(out_root, t):
     """复制 tools/（jy-draftc 解密器）到 exe 同级。
 
@@ -208,7 +158,6 @@ def post_jianying_tools(out_root, t):
 
 
 POST = {
-    "pt_tools_skills": post_pt_tools_skills,
     "jianying_tools": post_jianying_tools,
 }
 

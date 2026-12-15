@@ -2,11 +2,10 @@
 # -*- coding: utf-8 -*-
 """把 `rename-project/code/scrollable.py` 的 ScrollableFrame 同步到另外两处。
 
-三处同源（工具各自独立打包，不引公共包）：
+两处同源（工具各自独立打包，不引公共包）：
 
 1. `src/rename-project/code/scrollable.py`（**权威源**，改这个）
-2. `src/pt-tools/ptools/gui/scrollable.py`（整文件复制）
-3. `src/jy-tools/code/tabs/base.py::__ScrollableFrame__`（类体替换）
+2. `src/jy-tools/code/tabs/base.py::__ScrollableFrame__`（类体替换）
 
 为什么要有脚本：2026-09-27 实测发现三份已经漂移（base.py 版多了一行
 `tk.Toplevel` 让位判断），人手同步必然会漏。改完跑一次本脚本，
@@ -26,7 +25,6 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "rename-project" / "code" / "scrollable.py"
-DST_PT = ROOT / "src" / "pt-tools" / "ptools" / "gui" / "scrollable.py"
 DST_JY = ROOT / "src" / "jy-tools" / "code" / "tabs" / "base.py"
 
 ANCHOR_START = "class ScrollableFrame(ttk.Frame):"
@@ -42,26 +40,19 @@ def class_body(text: str) -> str:
 def check() -> int:
     src = SRC.read_text(encoding="utf-8")
     body = class_body(src)
-    pt = DST_PT.read_text(encoding="utf-8")
     jy = DST_JY.read_text(encoding="utf-8")
     ok = True
-    if pt != src:
-        print("[FAIL] pt-tools/scrollable.py 与权威源不一致")
-        ok = False
     if body not in jy:
         print("[FAIL] jianying tabs/base.py 内嵌 ScrollableFrame 与权威源不一致")
         ok = False
     if ok:
-        print("[OK] 三处 ScrollableFrame 一致")
+        print("[OK] 两处 ScrollableFrame 一致")
     return 0 if ok else 1
 
 
 def sync() -> int:
     src = SRC.read_text(encoding="utf-8")
     body = class_body(src)
-
-    shutil.copyfile(SRC, DST_PT)
-    print("  → 已复制：%s" % DST_PT.relative_to(ROOT))
 
     jy = DST_JY.read_text(encoding="utf-8")
     a = jy.index(ANCHOR_START)

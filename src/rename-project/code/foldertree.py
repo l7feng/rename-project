@@ -18,6 +18,7 @@ rename-project 的 片名/集数/日期/版本/用户、folder-builder 的 项�
 F5（2026-09-27）：删「项目根」选项 —— 集数文件夹固定建在 Project 子目录下
 （`ep_placement` 参数保留仅为兼容旧调用，UI 不再暴露）。
 """
+import datetime
 import os
 import re
 import shutil
@@ -85,29 +86,52 @@ def build_episode_name(name, level, ep, mode="name_num", template=None, padding=
     return "%s%d" % (nm, ep)          # name_num（默认）
 
 
+#: 项目根名里的日期段：MMDD / YYMMDD / YYYYMMDD 三种都在用
+#: （本机现用 6 位，如「41-报告祖国D_261209_7F」）。
+_DATE_SEG = r"(?:\d{8}|\d{6}|\d{4})"
+_PROJECT_ROOT_RE = re.compile(r"^(\d+)-.+_%s_.+$" % _DATE_SEG)
+
+#: 日期格 → strftime
+_DATE_FORMATS = {"MMDD": "%m%d", "YYMMDD": "%y%m%d", "YYYYMMDD": "%Y%m%d"}
+
+
+def project_root_seq(dirname):
+    """项目根名里的序号；不是「序号-项目名_日期_用户」形态时返回 None。"""
+    m = _PROJECT_ROOT_RE.match((dirname or "").strip())
+    return int(m.group(1)) if m else None
+
+
 def detect_next_seq(output_root):
-    """扫描输出目录下已有的「数字前缀」文件夹，返回下一个序号（max+1）。"""
+    """扫描输出目录，返回下一个序号（现有项目最大序号 + 1）。
+
+    先只认项目根形态（序号-项目名_日期_用户）：输出根里常有「2026-12-09 备份」
+    这类目录，旧版按数字前缀会把 2026 当序号，新工程直接跳到 2027。
+    一个项目根都没识别到时才退回旧规则（任意数字前缀），保持老目录可用。
+    """
     try:
         names = [n for n in os.listdir(output_root)
                  if os.path.isdir(os.path.join(output_root, n))]
     except OSError:
         return 1
-    mx = 0
-    for n in names:
-        m = re.match(r"^(\d+)", n)
-        if m:
-            mx = max(mx, int(m.group(1)))
-    return mx + 1
+    seqs = [s for s in (project_root_seq(n) for n in names) if s is not None]
+    if not seqs:
+        for n in names:
+            m = re.match(r"^(\d+)", n)
+            if m:
+                seqs.append(int(m.group(1)))
+    return max(seqs) + 1 if seqs else 1
 
 
 def parse_project_root_name(dirname):
-    """F6：解析「序号-项目名{等级}_YYYYMMDD_用户名」形态的项目根名。
+    """F6：解析「序号-项目名{等级}_日期_用户名」形态的项目根名。
 
     根文件夹是信息最全的命名源（用户反馈定案）：
       ``15-测试D_20260925_AB`` → name=测试, level=D, date=20260925, user=AB
+      ``41-报告祖国D_261209_7F`` → name=报告祖国, level=D, date=261209, user=7F
+    日期段兼容 MMDD / YYMMDD / YYYYMMDD（此前只认 8 位，6 位日期提取不到字段）。
     等级是结尾的单字母 A/B/C/D 时拆出，否则整体算项目名。解析失败返回 None。
     """
-    m = re.match(r"^\d+-(.+)_(\d{8})_(.+)$", (dirname or "").strip())
+    m = re.match(r"^\d+-(.+)_(%s)_(.+)$" % _DATE_SEG, (dirname or "").strip())
     if not m:
         return None
     body, date_str, user = m.group(1).strip(), m.group(2), m.group(3).strip()
@@ -115,6 +139,37 @@ def parse_project_root_name(dirname):
         return {"name": body[:-1], "level": body[-1],
                 "date": date_str, "user": user}
     return {"name": body, "level": "", "date": date_str, "user": user}
+
+
+def guess_date_format(output_root=None, current=""):
+    """日期段该用几位：取序号最大的项目根的现有写法，其次看当前填写值。
+
+    判断顺序是「目录里已有工程怎么写的」优先——用户换目录时字段还留着上一个
+    项目的 6 位日期，不能拿旧值去猜新目录的格式。
+    """
+    length_map = {"4": "MMDD", "6": "YYMMDD", "8": "YYYYMMDD"}
+    best = None                      # (seq, date_str)
+    if output_root and os.path.isdir(output_root):
+        try:
+            for n in os.listdir(output_root):
+                if not os.path.isdir(os.path.join(output_root, n)):
+                    continue
+                seq = project_root_seq(n)
+                fields = parse_project_root_name(n)
+                if seq is None or fields is None:
+                    continue
+                if best is None or seq > best[0]:
+                    best = (seq, fields["date"])
+        except OSError:
+            best = None
+    if best and length_map.get(str(len(best[1]))):
+        return length_map[str(len(best[1]))]
+    return length_map.get(str(len((current or "").strip())), "YYMMDD")
+
+
+def today_stamp(date_format="YYMMDD"):
+    """按项目根的日期格返回今天：MMDD / YYMMDD（默认）/ YYYYMMDD。"""
+    return datetime.date.today().strftime(_DATE_FORMATS.get(date_format, "%y%m%d"))
 
 
 def infer_fields_from_output(output_root):
@@ -125,7 +180,7 @@ def infer_fields_from_output(output_root):
     """
     if not output_root or not os.path.isdir(output_root):
         return None
-    best = None                      # (seq, dirname)
+    best = None                      # (seq, fields)
     try:
         entries = os.listdir(output_root)
     except OSError:
@@ -133,13 +188,12 @@ def infer_fields_from_output(output_root):
     for n in entries:
         if not os.path.isdir(os.path.join(output_root, n)):
             continue
-        m = re.match(r"^(\d+)", n)
-        seq = int(m.group(1)) if m else -1
+        seq, fields = project_root_seq(n), parse_project_root_name(n)
+        if seq is None or fields is None:
+            continue
         if best is None or seq > best[0]:
-            best = (seq, n)
-    if not best:
-        return None
-    return parse_project_root_name(best[1])
+            best = (seq, fields)
+    return best[1] if best else None
 
 
 # ---------------------------------------------------------------------------
@@ -434,7 +488,8 @@ def inspect_project_drop(paths):
     candidate = source
     # Project / episode / Audio Files may be dropped instead of the project root.
     for _ in range(7):
-        match = re.fullmatch(r"(?:(\d+)-)?(.+)_(\d{8}|\d{4})_([^_]+)", os.path.basename(candidate))
+        match = re.fullmatch(r"(?:(\d+)-)?(.+)_(%s)_([^_]+)" % _DATE_SEG,
+                             os.path.basename(candidate))
         if match:
             seq, body, date, user = match.groups()
             body = body.strip()

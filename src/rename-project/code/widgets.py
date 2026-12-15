@@ -2,7 +2,7 @@
 """自绘组件库（v3.12.0）—— Canvas 矢量图标 + 现代控件，突破 tkinter 原生视觉瓶颈。
 
 同源三副本（与 theme.py 相同规则）：
-  ① src/pt-tools/ptools/gui/widgets.py     ← 权威源
+  ① src/旧版工具箱/studio_kit/gui/widgets.py     ← 权威源
   ② src/rename-project/code/widgets.py        ← 整文件复制
   ③ src/jy-tools/code/widgets.py ← 整文件复制
 
@@ -30,8 +30,8 @@ try:
     from theme import current_theme_name, current_button_style, THEMES, FONT_BODY, \
         FONT_BOLD, FONT_SMALL, FONT_SUBTITLE, FONT_TITLE, \
         PAD_XS, PAD_SM, PAD_MD, PAD_LG, PAD_XL
-except ImportError:  # pt-tools 包结构
-    from ptools.gui.theme import (current_theme_name, current_button_style, THEMES,
+except ImportError:  # 旧版工具箱 包结构
+    from studio_kit.gui.theme import (current_theme_name, current_button_style, THEMES,
         FONT_BODY, FONT_BOLD, FONT_SMALL, FONT_SUBTITLE, FONT_TITLE,
         PAD_XS, PAD_SM, PAD_MD, PAD_LG, PAD_XL)
 
@@ -57,7 +57,7 @@ def _pal():
         try:
             from theme import get_colors
         except ImportError:
-            from ptools.gui.theme import get_colors
+            from studio_kit.gui.theme import get_colors
         return get_colors()
     except Exception:
         name = current_theme_name() or "warm"

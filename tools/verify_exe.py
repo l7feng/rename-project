@@ -31,7 +31,6 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 # 出口布局（2026-09-27 人类裁决②，与 tools/build.py 的 TARGETS 同源）：
-#   <root>/pt-tools-v<工具版本>-<日期>/                 ← Pro Tools工具箱.exe
 #   <root>/jy-tools-v<工具版本>-<日期>/   ← JY Tools.exe
 #   <root>/rename-project-v<工具版本>-<日期>/             ← Rename Project.exe
 #   <root>/script-splitter-v.../                       ← 独立仓库自建自检
@@ -42,13 +41,11 @@ for _s in (sys.stdout, sys.stderr):
 #    （脚本比产物落后一代，属于"核验自身失真"，比不核验更危险）。
 #    第三列 = 目录定位键（不是"家族"），各工具自己一套目录通配。
 APPS = [
-    ("pt-tools", "Pro Tools工具箱", "pt-tools"),
     ("jy-tools", "JY Tools", "jianying"),
     ("rename-project", "Rename Project", "rename-project"),
 ]
 # 定位键 → 出口目录通配（含历史 ASCII 命名，保证旧目录仍可核验）
 FAMILY_GLOBS = {
-    "pt-tools": ("pt-tools-v*",),
     "jianying": ("jy-tools-v*", "jianying-toolkit-v*", "jianying-v*"),
     "rename-project": ("rename-project-v*", "Rename Project-v*"),
 }
@@ -75,12 +72,6 @@ EXE_ROOT = Path(_default_exe_root())
 # 关键附属文件（打包后置动作的产物）—— 缺了工具仍能启动但功能不全
 # 元组：(说明, 所属工具的中文目录名, 相对路径, 家族)
 CHECKS = [
-    ("pt-tools 内置技能 pt-scanner",
-     "Pro Tools工具箱", "_internal/skills/pt-scanner/scripts/pt_scan.py", "pt-tools"),
-    ("pt-tools 内置技能 pt-exporter",
-     "Pro Tools工具箱", "_internal/skills/pt-exporter/scripts/pt_export.py", "pt-tools"),
-    ("pt-tools 内置技能 pt-cleaner",
-     "Pro Tools工具箱", "_internal/skills/pt-cleaner/scripts/pt_clean.py", "pt-tools"),
     ("jianying 解密器 jy-draftc.exe",
      "JY Tools", "tools/jy-draftc/jy-draftc-amd64-windows/jy-draftc.exe", "jianying"),
 ]
@@ -131,13 +122,6 @@ def windows_of_pid(pid):
     return out
 
 
-def latest_exe_dir():
-    """最新一个 pt-tools 出口目录（历史脚本的入口，保留兼容）。"""
-    cands = sorted(
-        [d for pat in FAMILY_GLOBS["pt-tools"]
-         for d in EXE_ROOT.glob(pat) if d.is_dir()],
-        key=lambda d: d.stat().st_mtime, reverse=True)
-    return cands[0] if cands else None
 
 
 def family_roots(forced=None):
@@ -254,7 +238,7 @@ def main():
         wins = windows_of_pid(proc.pid)
         residual = [w for w in wins if w[0].strip().lower() in ("tk", "")]
         # ⚠️ 崩溃框必须判 FAIL，不能只看「进程存活 + 有窗口」。
-        # 2026-09-26 实测教训：pt-tools 因 `_DND_BASE` 未定义（NameError）在
+        # 2026-09-26 实测教训：旧版工具箱 因 `_DND_BASE` 未定义（NameError）在
         # import 期就崩，PyInstaller 弹「Unhandled exception in script」框，
         # 进程**仍存活**、**确有顶层窗口** → 旧版判据全绿，把一个「双击即崩」
         # 的缺陷放行了三个版本（v2.6.6 / v2.7.0 / v2.8.0）。

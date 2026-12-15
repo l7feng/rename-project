@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """v4 阶段 D · Rename Project壳入口：pywebview(WebView2) 优先；Edge --app 回退。
 
-与 shell/desktop_app.py（pt 壳 26789）/ shell/jy_desktop.py（剪映壳 26790）同构：
+与 shell/jy_desktop.py 同构（同为 pywebview 壳）：
 - js_api 桥 = api.re_api.ReApi（同进程函数直调 core_rules/foldertree/config）；
 - 页面 = /re.html（五页签：项目信息与模板 / 目标与归位 / 预览与执行 / 回溯与撤销 / 工程文件夹）；
 - 端口 = 26791（占用 +1 自愈同样生效）。
@@ -19,12 +19,12 @@ V4_DIR = os.path.dirname(HERE)
 if V4_DIR not in sys.path:
     sys.path.insert(0, V4_DIR)
 
-"""参数目录：Rename Project 的界面记忆与配置都落在 Syncthing 同步盘，
-两机共用同一套参数，且换包/换版本不受影响（必须在导入 ptools 之前设好）。"""
-SHARED_ROOT = r"D:\Ai-Files\.config\RenameProject"
-if os.path.isdir(os.path.dirname(os.path.dirname(SHARED_ROOT))):
-    os.environ.setdefault("PT_APP_DIR", SHARED_ROOT)
-    os.environ.setdefault("PT_H_PREFS_ROOT", SHARED_ROOT)
+"""参数目录：Rename Project 的界面记忆与配置统一落在 D:\Apps\renameproject\data
+（2026-12-15 起；旧位置 D:\Ai-Files\.config\RenameProject 与 %LOCALAPPDATA%\RenameProject
+仍由 h_preferences 做一次性接管，env 需在导入 api 之前设好）。"""
+SHARED_ROOT = r"D:\Apps\renameproject\data"
+os.environ.setdefault("PT_APP_DIR", SHARED_ROOT)
+os.environ.setdefault("PT_H_PREFS_ROOT", SHARED_ROOT)
 
 from shell.httpd import make_server, WEB_DIR  # noqa: E402
 from api.re_api import ReApi  # noqa: E402

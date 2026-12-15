@@ -1,11 +1,8 @@
 # -*- coding: utf-8 -*-
-"""共享视觉主题（S13 / v3.10.0）—— 同源三副本之一。
+"""共享视觉主题（studio_kit.theme）—— JY Tools / Rename Project 共用。
 
-副本规则（与 scrollable.py 相同）：
-  ① src/pt-tools/ptools/gui/theme.py         ← 权威源
-  ② src/rename-project/code/theme.py           ← 整文件复制
-  ③ src/jy-tools/code/theme.py  ← 整文件复制
-改一必须同步二三。
+原为三份整文件副本（jy-tools/code、rename-project/code、共享视觉层）。
+2026-12 抽取为独立包 studio_kit，各仓 code/theme.py 只留 shim。
 
 设计取向（2026-09-28 裁决 D3-甲 + 本轮追加「多色彩主题」）：
   六套内置主题，运行时可切换、持久化到 cfg["theme"]（默认 warm 米白暖调·Claude 风）：

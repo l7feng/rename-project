@@ -185,7 +185,7 @@ class App(TkinterDnD.Tk if _TKDND_OK else tk.Tk):
         self.manual = {}
 
         self._load_targets_and_templates()
-        # v3.14.0 C：button_style 进启动链（对齐 pt-tools A1 / 剪映 B 同款修复）——
+        # v3.14.0 C：button_style 进启动链（对齐 旧版工具箱 A1 / 剪映 B 同款修复）——
         # 旧版只传 theme，_state 恒回默认：重启后风格档案回退。
         apply_theme(self, theme_name=self.cfg.get("theme"),
                     button_style=self.cfg.get("button_style"))   # S13：共享主题（读 cfg["theme"]，默认 warm）
@@ -233,7 +233,7 @@ class App(TkinterDnD.Tk if _TKDND_OK else tk.Tk):
     # UI 构建
     # ------------------------------------------------------------------
     def _card(self, parent, title, manager="pack", **kw):
-        """LabelFrame → 双风格卡片壳（v3.14.0 C，对齐 pt-tools A2 / 剪映 B）。
+        """LabelFrame → 双风格卡片壳（v3.14.0 C，对齐 旧版工具箱 A2 / 剪映 B）。
 
         玻璃档案用 GlassCard（雾面壳+白描边+顶缘波纹条），像素档案用
         PixelCard（直角+描边+4px 高光条）；返回 ``.body`` 内容容器 ——

@@ -140,6 +140,11 @@ function onShellEvent(name, value) {
     log(value.message || ((value.failed ? "工程目录建立失败：新建 " : "工程目录建立完成：新建 ") + value.created + " / 跳过 " + value.skipped + " / 失败 " + value.failed),
         value.failed || value.ok === false ? "err" : "ok");
     if (value.project_root) state.lastFtRoot = value.project_root;
+    /* 建成后解锁并进位：下一个工程直接用「最大序号+1 / 今天」，不用再点提取 */
+    if (!value.failed && value.ok !== false && value.created > 0) {
+      ftAuto.seq = ftAuto.date = true;
+      setTimeout(() => ftAutofill({ force: true, silent: true }), 0);
+    }
   }
 }
 window.__onShellEvent = onShellEvent;
@@ -162,6 +167,8 @@ function goto(page) {
     if (tab) tab.classList.toggle("on", p === page);
   });
   if (switched) state.page = page;
+  /* 回到「新建工程目录」时再识别一次：跨天打开也要用今天的立项日期 */
+  if (switched && page === "folder") setTimeout(() => { if (typeof ftAutofill === "function") ftAutofill(); }, 0);
   return switched;
 }
 function bindTabs() {
@@ -888,6 +895,56 @@ function validFolderFormats() {
   for (const id of ["ftProjectFormat", "ftEpFormat"]) if (!$(id).checkValidity()) { const group=$(id).closest("details");if(group)group.open=true; $(id).reportValidity(); return false; }
   return true;
 }
+/* ── 序号 / 立项日期自动识别（2026-12-09）────────────────────────────────
+   旧流程：每次新建工程都要点「从上次项目提取」，日期还得手改——日期段是六位
+   （261209），核心只认 4/8 位，提取不到。现在用现成的 ft_infer 扫输出目录取
+   「最大序号+1」，日期在前端按今天算；进入本页 / 换输出目录 / 建立完成后自动
+   填入，手动改过的字段本次会话不再覆盖（input 置锁），建立完成后解锁进位。 */
+const ftAuto = { seq: true, date: true, filling: false, busy: false, bound: false };
+/* 立项日期取今天；位数跟随现有日期（4=MMDD / 6=YYMMDD / 8=YYYYMMDD）。
+   不依赖后端新接口，现用发行包只换前端也能生效。 */
+function ftTodayStamp(len) {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  if (len === 4) return p(d.getMonth() + 1) + p(d.getDate());
+  if (len === 8) return String(d.getFullYear()) + p(d.getMonth() + 1) + p(d.getDate());
+  return String(d.getFullYear() % 100).padStart(2, "0") + p(d.getMonth() + 1) + p(d.getDate());
+}
+async function ftAutofill(opts) {
+  const o = opts || {};
+  const out = $("ftOutRoot") ? $("ftOutRoot").value.trim() : "";
+  if (!api() || !out || ftAuto.busy) return;
+  ftAuto.busy = true;
+  try {
+    /* 用现成的 ft_infer（返回 next_seq）；日期在前端按今天算，
+       这样旧发行包（PYZ 里的旧 re_api）也能直接生效。 */
+    const r = await callApi("ft_infer", out);
+    if (!r || !r.ok) return;
+    const baseDate = (r.fields && r.fields.date) || $("ftDate").value.trim();
+    const today = ftTodayStamp(baseDate.length);
+    const changed = [];
+    ftAuto.filling = true;
+    if ((o.force || ftAuto.seq) && r.next_seq) {
+      const v = String(r.next_seq);
+      if ($("ftSeq").value !== v) { $("ftSeq").value = v; changed.push("序号 " + v); }
+    }
+    if ((o.force || ftAuto.date) && today && $("ftDate").value !== today) {
+      $("ftDate").value = today; changed.push("日期 " + today);
+    }
+    ftAuto.filling = false;
+    if (!changed.length) return;
+    window.ToolPrefs.touch("ftSeq");
+    window.ToolPrefs.touch("ftDate");
+    updateNamingSamples();
+    if (!o.silent) log("✓ 已自动识别：" + changed.join(" · "), "ok");
+    await ftPlan(true);
+  } catch (e) {
+    /* 自动识别失败不打断填写：保留原值，等手动预检 */
+  } finally {
+    ftAuto.filling = false;
+    ftAuto.busy = false;
+  }
+}
+window.ftAutofill = ftAutofill;
 async function ftPlan(silent) {
   if (!validFolderFormats()) return;
   await window.ToolPrefs.flush();
@@ -940,10 +997,16 @@ async function ftInfer() {
     const f = r.fields || {};
     if (f.name) $("ftName").value = f.name;
     if (f.level) $("ftLevel").value = f.level;
-    if (f.date) $("ftDate").value = f.date;
     if (f.user) $("ftUser").value = f.user;
     if (r.next_seq) $("ftSeq").value = String(r.next_seq);
-    log("✓ 已提取：" + JSON.stringify(f) + "，下一序号 " + r.next_seq, "ok");
+    /* 日期取「今天」（立项日），不再复制上个项目的日期——旧项目多是前几天建的，
+       照抄就会把新工程标成旧日期，这也正是每次都要手改的原因。 */
+    const baseDate = (f.date || $("ftDate").value.trim());
+    $("ftDate").value = ftTodayStamp(baseDate.length);
+    ftAuto.seq = ftAuto.date = true;
+    updateNamingSamples();
+    log("✓ 已提取：" + (f.name || "（无）") + "，下一序号 " + r.next_seq + "，日期 " + $("ftDate").value, "ok");
+    await ftPlan(true);
   } catch (e) { log("提取异常：" + e, "err"); }
 }
 
@@ -1045,8 +1108,26 @@ async function init() {
   $("btnUndoRun").onclick = () => undoSel(false);
   /* 页5 */
   $("ftBrowseTpl").onclick = () => pickDir("ftTplRoot", "选择模板根目录");
-  $("ftBrowseOut").onclick = () => pickDir("ftOutRoot", "选择输出根目录");
+  $("ftBrowseOut").onclick = async () => {
+    await pickDir("ftOutRoot", "选择输出根目录");
+    ftAuto.seq = ftAuto.date = true;      /* 换目录＝换工程上下文，重新自动识别 */
+    await ftAutofill();
+  };
   $("btnFtInfer").onclick = ftInfer;
+  if (!ftAuto.bound) {
+    ftAuto.bound = true;
+    /* 手动改过的序号/日期在本次会话里不再被自动值覆盖 */
+    ["ftSeq", "ftDate"].forEach((id) => {
+      const n = $(id);
+      if (n) n.addEventListener("input", () => {
+        if (ftAuto.filling) return;
+        if (id === "ftSeq") ftAuto.seq = false; else ftAuto.date = false;
+      });
+    });
+    /* 输出路径手输/改选后自动重算（change 在失焦或回车时触发） */
+    const out = $("ftOutRoot");
+    if (out) out.addEventListener("change", () => { ftAuto.seq = ftAuto.date = true; ftAutofill(); });
+  }
   $("btnFtPlan").onclick = () => ftPlan(false);
   $("btnFtPrecheck").onclick = ftPrecheck;
   $("btnFtBuild").onclick = ftBuild;
@@ -1083,7 +1164,7 @@ else init();
 setTimeout(init, 50);
 setTimeout(init, 400);
 
-window.addEventListener('parametersrestored', () => { updateSample(); updateNamingSamples(); });
+window.addEventListener('parametersrestored', () => { updateSample(); updateNamingSamples(); ftAutofill(); });
 
 /* 2026-11-20：命名设置弹窗撤掉后，工程目录格式只在「新建工程目录」页维护，
    不再有副本需要同步；文件名格式则内嵌在「批量分组改名」页的折叠里。 */
